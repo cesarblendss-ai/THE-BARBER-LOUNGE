@@ -27,6 +27,7 @@ export function Header({ labels: _labels }: HeaderProps) {
 
   const nav = [
     { href: SITE_BOOK_PATH, label: t("nav.book"), match: (p: string) => p === "/" || p.startsWith("/book") },
+    { href: "/shop", label: t("nav.shop"), match: (p: string) => p.startsWith("/shop") },
     { href: "/services", label: t("nav.services"), match: (p: string) => p === "/services" },
     { href: "/about", label: t("nav.barbers"), match: (p: string) => p.startsWith("/about") },
     { href: "/contact", label: t("nav.location"), match: (p: string) => p.startsWith("/contact") },

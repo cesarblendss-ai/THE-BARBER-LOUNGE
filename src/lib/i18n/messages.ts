@@ -10,6 +10,7 @@ export const messages = {
     "lang.label": "Language",
 
     "nav.book": "Book",
+    "nav.shop": "Shop",
     "nav.services": "Services",
     "nav.barbers": "Barbers",
     "nav.location": "Location",
@@ -126,6 +127,7 @@ export const messages = {
     "lang.label": "Idioma",
 
     "nav.book": "Reservar",
+    "nav.shop": "Tienda",
     "nav.services": "Servicios",
     "nav.barbers": "Barberos",
     "nav.location": "Ubicación",

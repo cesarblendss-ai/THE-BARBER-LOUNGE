@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/constants";
 
 const routes = [
   "/book",
+  "/shop",
   "/about",
   "/services",
   "/faq",

@@ -1,9 +1,9 @@
 # Deploy Status
 
-**Last verified:** 2026-11-19  
-**Status:** **LIVE** — Booksy customer handoff removed; booking ends at on-site receipt (PR #29).  
+**Last verified:** 2026-12-03  
+**Status:** **LIVE** on production; **Shopify `/shop` in PR** — pending merge + Shopify env for drop.  
 **Production host:** https://thebarberloungeca.com  
-**Branch / PR:** `main` ← merged [`#29`](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/29) (`cursor/remove-booksy-handoff-c298`)  
+**Open PR:** [`#35`](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/35) (`cursor/shopify-merch-drop-c298`) — merch shop + hub tracking  
 **Vercel project:** `cesarblendss-7234s-projects/the-barber-lounge`
 
 ---

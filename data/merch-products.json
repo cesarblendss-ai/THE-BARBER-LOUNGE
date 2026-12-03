@@ -1,0 +1,33 @@
+{
+  "dropTitle": "Lounge Drop",
+  "dropSubtitle": "Hoodies and shop gear — limited run.",
+  "dropLive": true,
+  "products": [
+    {
+      "id": "hoodie-black",
+      "handle": "tbl-hoodie-black",
+      "title": "TBL Hoodie — Black",
+      "description": "Heavyweight shop hoodie. Soft fleece, clean Lounge mark. Built for cold mornings and late chairs.",
+      "priceCents": 6500,
+      "compareAtCents": null,
+      "image": "/gallery/shop/storefront-clean.jpg",
+      "available": true,
+      "tags": ["hoodie", "drop"],
+      "shopifyHandle": "",
+      "checkoutUrl": ""
+    },
+    {
+      "id": "hoodie-bone",
+      "handle": "tbl-hoodie-bone",
+      "title": "TBL Hoodie — Bone",
+      "description": "Same cut, bone colorway. Easy layer over a tee after a cut.",
+      "priceCents": 6500,
+      "compareAtCents": null,
+      "image": "/gallery/shop/waiting-area.jpg",
+      "available": true,
+      "tags": ["hoodie", "drop"],
+      "shopifyHandle": "",
+      "checkoutUrl": ""
+    }
+  ]
+}

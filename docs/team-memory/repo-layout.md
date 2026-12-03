@@ -1,6 +1,6 @@
 # Repo Layout — Key Paths
 
-**Last verified:** 2026-11-06 (book-first `/` → `/book` + calendar sync agent)
+**Last verified:** 2026-12-03 (`/shop` Shopify merch drop + `/admin/merch`)
 
 Quick map for agents navigating the codebase. Architecture rationale: `docs/org-conventions/tech-stack-decisions.md`.
 
@@ -40,6 +40,9 @@ the-barber-lounge/
 | `/join-our-team` | `src/app/join-our-team/page.tsx` | Hiring page for Google sitelinks / Ads |
 | `/gallery` | `src/app/gallery/page.tsx` | |
 | `/book` | `src/app/book/page.tsx` | Tim Cho 4-step booking UI — **primary landing** |
+| `/shop` | `src/app/shop/page.tsx` | Merch drop — Shopify Storefront + catalog fallback |
+| `/shop/[handle]` | `src/app/shop/[handle]/page.tsx` | Product detail + size picker + checkout |
+| `/admin/merch` | `src/app/admin/merch/page.tsx` | Drop status + recent Shopify orders |
 | `/admin/calendar-sync` | `src/app/admin/calendar-sync/page.tsx` | Force refresh + Booksy live status + busy backup |
 | `/blog` | `src/app/blog/page.tsx` | |
 | `/blog/[slug]` | `src/app/blog/[slug]/page.tsx` | |
@@ -79,6 +82,8 @@ the-barber-lounge/
 | `/api/estimates/[token]/sign` | `estimates/[token]/sign/route.ts` | Typed-name e-sign |
 | `/api/estimates/[token]/checkout` | `estimates/[token]/checkout/route.ts` | Stripe Checkout session |
 | `/api/stripe/webhook` | `stripe/webhook/route.ts` | Mark deposit paid (idempotent) |
+| `/api/shop/checkout` | `shop/checkout/route.ts` | Shopify Cart checkout URL |
+| `/api/shopify/webhooks/orders` | `shopify/webhooks/orders/route.ts` | Order create → hub + ntfy |
 
 ### Core lib (`src/lib/`)
 

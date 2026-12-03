@@ -1,14 +1,18 @@
 # Current Session
 
-**Last verified:** 2026-11-11
+**Last verified:** 2026-12-03
 
-## Finished
+## Finished (this run)
 
-- **Spanish EN/ES toggle** — top-right language control site-wide (header + `/book`). Persists via `localStorage` + cookie `tbl_locale`. Covers chrome, Tim book funnel, services, footer, sticky CTAs, lead modal.
-- **PRs merged earlier:** #25 privacy/terms · #26 Graphify · #24 EVERYTHING pack
+- **Shopify merch drop on Barber Lounge site** — `/shop`, `/shop/[handle]`, Storefront checkout API, orders webhook → ntfy + `/admin/merch`, Header/Footer Shop links (EN + ES), catalog fallback for pre-env UI.
+- Branch: `cursor/shopify-merch-drop-c298`
 
-## Cesar next
+## Cesar next (drop tomorrow)
 
-1. Google form: `https://thebarberloungeca.com/terms` + `/privacy`
-2. Smoke-test EN ↔ ES on `/book` and a content page
-3. Twilio Trust Hub KYC with EIN `41-3512174` when ready for SMS
+1. Approve Vercel team access if prompted so env can be set
+2. Create hoodie products in Shopify (sizes + photos + inventory)
+3. Set Production env: `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_STOREFRONT_ACCESS_TOKEN`, `SHOPIFY_WEBHOOK_SECRET` (+ optional store/admin URLs)
+4. Webhook `orders/create` → `https://thebarberloungeca.com/api/shopify/webhooks/orders`
+5. Redeploy + smoke-test Buy now on `/shop` before posting the drop
+
+See `shopify-merch-drop.md`.
