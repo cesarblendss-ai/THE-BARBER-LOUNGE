@@ -1,6 +1,6 @@
 ﻿# Current Blockers
 
-**Last verified:** 2026-11-06 (Booksy deep-link handoff)
+**Last verified:** 2026-12-03 (Shopify merch drop)
 
 ---
 
@@ -8,6 +8,7 @@
 
 | Blocker | Detail | Doc |
 |---------|--------|-----|
+| **Shopify merch drop (tomorrow)** | `/shop` code ready; **live Buy now** needs Cesar: Shopify products + Vercel `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_STOREFRONT_ACCESS_TOKEN` (+ webhook secret). Without env, catalog stubs show but checkout returns 503. | `shopify-merch-drop.md` |
 | **`thebarberlounge.com` DNS** | Still **HugeDomains parking**. Prefer live **`https://thebarberloungeca.com`** (verified on Vercel) + antioch alias. Fix NameBright only if Cesar wants the `.com` brand live. |
 | **Booksy server create** | Create API exists but needs **customer** `x-access-token`. Mitigated: **/book deep-link handoff** + ntfy/admin one-tap Open Booksy. | `calendar-sync-agent.md`, `booksy-workflow.md` |
 | **Stripe deposit env** | Code is in; **Cesar** still needs Stripe account + bank + Vercel `STRIPE_*` + webhook URL before Pay deposit works in production | `estimates-stripe.md` |

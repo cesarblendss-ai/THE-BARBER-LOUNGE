@@ -37,9 +37,19 @@ const TILES = [
     detail: "Opt-ins before Booksy — call back + campaign list",
   },
   {
+    href: "/admin/merch",
+    label: "Merch drop",
+    detail: "Shopify hoodie drop · /shop · order tracking",
+  },
+  {
     href: "/admin/calendar-sync",
     label: "Calendar sync + Booksy busy",
     detail: "Per-barber Booksy busy blocks (full team) · force refresh",
+  },
+  {
+    href: "/admin/products",
+    label: "Retail cabinet",
+    detail: "In-shop product stock + weekly balance",
   },
   {
     href: REVIEW_QR_PATH,

@@ -34,6 +34,7 @@ export function Footer({ content }: FooterProps) {
 
   const footerNav = [
     { href: SITE_BOOK_PATH, label: t("nav.book") },
+    { href: "/shop", label: t("nav.shop") },
     { href: "/services", label: t("nav.services") },
     { href: "/about", label: t("nav.barbers") },
     { href: "/contact", label: t("nav.location") },
