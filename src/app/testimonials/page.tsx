@@ -9,7 +9,7 @@ import { buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Reviews — Barbershop Antioch CA",
   description:
-    "Read 180+ five-star Google reviews for The Barber Lounge in Antioch, CA. Real clients on Braulio, Lex, Cesar, Sebastian, and the full team.",
+    "Read 180+ five-star Google reviews for The Barber Lounge in Antioch, CA. Real clients on Lex, Cesar, Sebastian, and the full team.",
   path: "/testimonials",
 });
 

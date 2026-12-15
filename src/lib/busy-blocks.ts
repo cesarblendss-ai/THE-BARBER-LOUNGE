@@ -35,10 +35,12 @@ export const STAFF_BUSY_PRESETS: StaffBusyPreset[] = ABOUT.team
 
 export const KNOWN_STAFFER_IDS: Record<string, string> = {
   Alexis: BOOKSY_STAFFER.alexisFranco,
-  Braulio: BOOKSY_STAFFER.braulioGomez,
   Cesar: BOOKSY_STAFFER.cesarSilva,
   Kristian: BOOKSY_STAFFER.kristianGuerra,
   Sebastian: BOOKSY_STAFFER.sebastianGuardado,
+  Loublendzz: BOOKSY_STAFFER.loublendzz,
+  Ramiro: BOOKSY_STAFFER.ramiroAlmaraz,
+  Soni: BOOKSY_STAFFER.soniVilingia,
 };
 
 export function shopBooksyUrl(): string {

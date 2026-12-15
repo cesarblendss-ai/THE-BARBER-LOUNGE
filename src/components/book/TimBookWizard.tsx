@@ -14,7 +14,7 @@ import {
   ABOUT,
   BOOKABLE_SERVICES,
   SITE,
-  teamAvatarPath,
+  teamMemberAvatarPath,
   type TeamMember,
 } from "@/lib/content";
 import { LOGO } from "@/lib/constants";
@@ -647,7 +647,7 @@ export function TimBookWizard() {
                   {barbers.map((barber) => {
                     const selected = barberName === barber.name;
                     const handle = barber.handle?.replace(/^@/, "").trim() ?? null;
-                    const avatarSrc = handle ? teamAvatarPath(handle) : null;
+                    const avatarSrc = teamMemberAvatarPath(barber);
 
                     return (
                       <div

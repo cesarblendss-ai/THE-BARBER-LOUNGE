@@ -44,12 +44,14 @@ Alexis Franco (`lexblendzz`, staffer `1124582`) and the full team take real clie
 | Barber | Booksy staffer id |
 |--------|-------------------|
 | Alexis Franco | `1124582` |
-| Braulio Gómez | `1740160` |
 | Cesar Silva | `1653463` |
 | Kristian Guerra | `1659337` |
 | Sebastian Guardado | `1691142` |
+| Loublendzz | `1895456` |
+| Ramiro Almaraz | `1892042` |
+| Soni Vilingia | `1891742` |
 
-Bryant (`1860726`) is on Booksy but **not** on `ABOUT.team` — omit until added to roster.
+See `barber-roster.md` for last Booksy verification. Braulio Gómez (`1740160`) removed from public roster (not on live Booksy staff).
 
 ## Security
 

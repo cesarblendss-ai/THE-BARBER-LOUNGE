@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Barbers — The Barber Lounge Antioch",
   description:
-    "Meet the barbers at The Barber Lounge in Antioch, CA. Book Alexis, Braulio, Cesar, Kristian, or Sebastian online.",
+    "Meet the barbers at The Barber Lounge in Antioch, CA. Book Alexis, Cesar, Kristian, Sebastian, Loublendzz, Ramiro, or Soni online.",
   path: "/about",
 });
 

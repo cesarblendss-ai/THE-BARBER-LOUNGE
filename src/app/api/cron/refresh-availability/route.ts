@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Calendar refresh agent — Vercel Cron (every 10 minutes) + admin force refresh.
  *
  * Pulls live open slots from Booksy's public customer `time_slots` API for every
- * staffer (Alexis, Braulio, Cesar, Kristian, Sebastian) + "Any available", then
+ * staffer on ABOUT.team + "Any available", then
  * overlays website appointments / busy blocks. Falls back to HOURS + store if
  * Booksy is unreachable. No Booksy password — public web API key only.
  */

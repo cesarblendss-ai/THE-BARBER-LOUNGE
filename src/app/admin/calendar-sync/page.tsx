@@ -167,7 +167,8 @@ export default function CalendarSyncAdminPage() {
           <ol className="mt-2 list-decimal space-y-1.5 pl-5">
             <li>
               Confirm <strong>Booksy live sync = Yes</strong> above. /book should match what a
-              customer sees on Booksy for Alexis, Braulio, Cesar, Kristian, Sebastian.
+              customer sees on Booksy for the full live roster (Alexis, Cesar, Kristian,
+              Sebastian, Loublendzz, Ramiro, Soni).
             </li>
             <li>
               Force refresh if slots look stale. Cron hits <code>/api/cron/sync-booksy</code> every

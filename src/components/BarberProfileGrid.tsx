@@ -4,7 +4,7 @@ import { EditableText } from "@/components/EditableText";
 import {
   SITE_BOOK_PATH,
   instagramProfileUrl,
-  teamAvatarPath,
+  teamMemberAvatarPath,
   type TeamMember,
 } from "@/lib/content";
 
@@ -18,7 +18,7 @@ export function BarberProfileGrid({ members }: BarberProfileGridProps) {
       {members.map((member, index) => {
         const handle = member.handle?.replace(/^@/, "").trim() ?? null;
         const profileUrl = handle ? instagramProfileUrl(handle) : null;
-        const avatarSrc = handle ? teamAvatarPath(handle) : null;
+        const avatarSrc = teamMemberAvatarPath(member);
         const bookingHref = SITE_BOOK_PATH;
 
         return (

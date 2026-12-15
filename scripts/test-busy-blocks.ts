@@ -27,20 +27,23 @@ function store(blockedSlots: BlockedSlot[], appointments: Appointment[] = []) {
 }
 
 {
-  assert.ok(STAFF_BUSY_PRESETS.length >= 5);
+  assert.ok(STAFF_BUSY_PRESETS.length >= 7);
   const ids = STAFF_BUSY_PRESETS.map((s) => s.booksyStafferId).sort();
-  assert.deepEqual(ids, ["1124582", "1653463", "1659337", "1691142", "1740160"].sort());
+  assert.deepEqual(
+    ids,
+    ["1124582", "1653463", "1659337", "1691142", "1891742", "1892042", "1895456"].sort(),
+  );
 }
 
 {
   assert.equal(appointmentMatchesBarber("Signature Haircut with Alexis Franco", "Alexis Franco"), true);
-  assert.equal(appointmentMatchesBarber("Signature Haircut with Braulio Gómez", "Alexis Franco"), false);
+  assert.equal(appointmentMatchesBarber("Signature Haircut with Ramiro Almaraz", "Alexis Franco"), false);
 }
 
 {
   const s = store([{ date: "2026-11-10", hour: 10, barberName: "Alexis Franco", reason: "Booksy · Alexis Franco" }]);
   assert.equal(isSlotTaken(s, "2026-11-10", 10, "Alexis Franco"), true);
-  assert.equal(isSlotTaken(s, "2026-11-10", 10, "Braulio Gómez"), false);
+  assert.equal(isSlotTaken(s, "2026-11-10", 10, "Ramiro Almaraz"), false);
   // Any available: only Alexis busy → still open
   assert.equal(isSlotTaken(s, "2026-11-10", 10, null), false);
 }
