@@ -1,10 +1,12 @@
 /** Team barbers — used on the quick retail log page. */
 export const RETAIL_BARBERS = [
   "Alexis Franco",
-  "Braulio Gómez",
   "Cesar Silva",
   "Kristian Guerra",
   "Sebastian Guardado",
+  "Loublendzz",
+  "Ramiro Almaraz",
+  "Soni Vilingia",
 ] as const;
 
 /** Default PIN for local dev when RETAIL_LOG_PIN is unset. Do not rely on this in production. */

@@ -51,6 +51,7 @@ export function getDefaultSiteContent(): SiteContent {
           name: member.name,
           handle: member.handle,
           booksyStafferId: member.booksyStafferId,
+          avatarSlug: member.avatarSlug ?? null,
         })),
       },
     },

@@ -67,10 +67,12 @@ export function resolveBooksyStafferId(barberName?: string | null): string | nul
   const first = raw.split(/\s+/)[0] ?? "";
   const known: Record<string, string> = {
     Alexis: BOOKSY_STAFFER.alexisFranco,
-    Braulio: BOOKSY_STAFFER.braulioGomez,
     Cesar: BOOKSY_STAFFER.cesarSilva,
     Kristian: BOOKSY_STAFFER.kristianGuerra,
     Sebastian: BOOKSY_STAFFER.sebastianGuardado,
+    Loublendzz: BOOKSY_STAFFER.loublendzz,
+    Ramiro: BOOKSY_STAFFER.ramiroAlmaraz,
+    Soni: BOOKSY_STAFFER.soniVilingia,
   };
   for (const [name, id] of Object.entries(known)) {
     if (first.toLowerCase() === name.toLowerCase()) return id;

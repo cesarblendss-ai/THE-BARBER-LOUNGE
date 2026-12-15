@@ -42,10 +42,12 @@ export const BOOKSY_SERVICE_VARIANT = {
  */
 export const BOOKSY_STAFFER = {
   alexisFranco: "1124582",
-  braulioGomez: "1740160",
   cesarSilva: "1653463",
   kristianGuerra: "1659337",
   sebastianGuardado: "1691142",
+  loublendzz: "1895456",
+  ramiroAlmaraz: "1892042",
+  soniVilingia: "1891742",
 } as const;
 
 export type BookingIntent = {

@@ -97,6 +97,8 @@ export type TeamMember = {
   handle: string | null;
   /** Booksy staffer id for deep-link booking */
   booksyStafferId: string | null;
+  /** Optional `/team/{avatarSlug}.jpg` when there is no Instagram handle */
+  avatarSlug?: string | null;
 };
 
 export function instagramProfileUrl(handle: string): string {
@@ -109,13 +111,34 @@ export function teamAvatarPath(handle: string): string {
   return `/team/${safe}.jpg`;
 }
 
+/** Avatar path from Instagram handle or explicit avatarSlug (no fake IG links). */
+export function teamMemberAvatarPath(
+  member: Pick<TeamMember, "handle" | "avatarSlug">,
+): string | null {
+  const handle = member.handle?.replace(/^@/, "").trim();
+  if (handle) return teamAvatarPath(handle);
+  const slug = member.avatarSlug?.trim();
+  return slug ? `/team/${slug}.jpg` : null;
+}
+
+/**
+ * Live Booksy roster (business 1180862) — verified 2026-12-15.
+ * Braulio Gómez is no longer on Booksy staff; Loublendzz, Ramiro, and Soni added.
+ */
 export const ABOUT = {
   team: [
     { name: "Alexis Franco", handle: "lexblendzz", booksyStafferId: "1124582" },
-    { name: "Braulio Gómez", handle: "925.liocutz", booksyStafferId: "1740160" },
     { name: "Cesar Silva", handle: "cesarblendss", booksyStafferId: "1653463" },
     { name: "Kristian Guerra", handle: "mr.icylinez", booksyStafferId: "1659337" },
     { name: "Sebastian Guardado", handle: "blendz_bysebas", booksyStafferId: "1691142" },
+    { name: "Loublendzz", handle: "loublendzz", booksyStafferId: "1895456" },
+    {
+      name: "Ramiro Almaraz",
+      handle: null,
+      booksyStafferId: "1892042",
+      avatarSlug: "ramiro-almaraz",
+    },
+    { name: "Soni Vilingia", handle: null, booksyStafferId: "1891742" },
   ] satisfies TeamMember[],
 };
 

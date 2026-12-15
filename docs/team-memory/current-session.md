@@ -1,14 +1,13 @@
 # Current Session
 
-**Last verified:** 2026-11-11
+**Last verified:** 2026-12-15
 
-## Finished
+## Finished (this run)
 
-- **Spanish EN/ES toggle** — top-right language control site-wide (header + `/book`). Persists via `localStorage` + cookie `tbl_locale`. Covers chrome, Tim book funnel, services, footer, sticky CTAs, lead modal.
-- **PRs merged earlier:** #25 privacy/terms · #26 Graphify · #24 EVERYTHING pack
+- **Barber roster sync from Booksy** — added Loublendzz, Ramiro Almaraz, Soni Vilingia; removed Braulio Gómez (no longer on Booksy staff). Updated `/about`, `/book`, retail barbers, Booksy staffer IDs, avatars, hub calendar-sync copy.
+- Branch: `cursor/new-barbers-booksy-c298`
 
-## Cesar next
+## Notes
 
-1. Google form: `https://thebarberloungeca.com/terms` + `/privacy`
-2. Smoke-test EN ↔ ES on `/book` and a content page
-3. Twilio Trust Hub KYC with EIN `41-3512174` when ready for SMS
+- Soni has no Booksy photo yet — site shows initial letter until a headshot is added under `public/team/`.
+- Ramiro / Loublendzz photos pulled from Booksy resource photos.

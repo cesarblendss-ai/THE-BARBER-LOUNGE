@@ -18,6 +18,7 @@ export type TeamMemberContent = {
   name: string;
   handle: string | null;
   booksyStafferId?: string | null;
+  avatarSlug?: string | null;
 };
 
 export type ServiceItem = {
