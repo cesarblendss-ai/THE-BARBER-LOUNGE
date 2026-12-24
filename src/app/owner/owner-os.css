@@ -1,0 +1,33 @@
+/* Scoped Mud Worx–style tokens for Owner OS only — do not affect public site */
+.owner-os-root {
+  --owner-bg: #f4f1fb;
+  --owner-text: #16141c;
+  --owner-muted: #5c5870;
+  --owner-muted-2: #3d3950;
+  --owner-accent: #6d4dff;
+  --owner-accent-hover: #5b3ee6;
+  --owner-accent-deep: #4f32d6;
+  --owner-card: #ffffff;
+  --owner-soft: #f1ecff;
+  --owner-border: #e4def3;
+  --owner-input: #f7f5fc;
+  --owner-body: 17px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: var(--owner-body);
+  line-height: 1.45;
+  background: var(--owner-bg);
+  color: var(--owner-text);
+  min-height: 100vh;
+}
+
+.owner-os-root h1 {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.owner-os-root h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}

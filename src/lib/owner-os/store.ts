@@ -1,0 +1,447 @@
+import { createHash, randomBytes } from "crypto";
+import { promises as fs } from "fs";
+import path from "path";
+
+import { migrateOwnerStore } from "@/lib/owner-os/migrate";
+import {
+  buildRecruitOutreachDraft,
+  dedupeKey,
+  parseRecruitResearchCsv,
+} from "@/lib/owner-os/recruit-research";
+import { createEmptyOwnerStore, seedDemoOwnerStore } from "@/lib/owner-os/seed";
+import type {
+  BarberDayMetrics,
+  ImportBatch,
+  OwnerId,
+  OwnerOsStore,
+  OwnerTask,
+  RecruitLead,
+  TaskEvent,
+  TaskStatus,
+} from "@/lib/owner-os/types";
+
+const DATA_DIR = path.join(process.cwd(), "data", "owner-os");
+const LIVE_PATH = path.join(DATA_DIR, "store.json");
+const DEMO_PATH = path.join(DATA_DIR, "demo", "store.json");
+
+function ownerOsDemoMode(): boolean {
+  return process.env.OWNER_OS_USE_DEMO === "1" || process.env.OWNER_OS_USE_DEMO === "true";
+}
+
+function storePath(): string {
+  return ownerOsDemoMode() ? DEMO_PATH : LIVE_PATH;
+}
+
+async function ensureDir(filePath: string): Promise<void> {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+}
+
+export async function readOwnerStore(): Promise<OwnerOsStore> {
+  const filePath = storePath();
+  try {
+    const raw = await fs.readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as OwnerOsStore;
+    if (!parsed.version) throw new Error("bad store");
+    return migrateOwnerStore(parsed);
+  } catch {
+    const fresh = ownerOsDemoMode() ? seedDemoOwnerStore() : createEmptyOwnerStore();
+    await writeOwnerStore(fresh);
+    return fresh;
+  }
+}
+
+export async function writeOwnerStore(store: OwnerOsStore): Promise<void> {
+  const filePath = storePath();
+  await ensureDir(filePath);
+  store.updatedAt = new Date().toISOString();
+  await fs.writeFile(filePath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+}
+
+function newId(prefix: string): string {
+  return `${prefix}_${randomBytes(6).toString("hex")}`;
+}
+
+function event(
+  by: OwnerId,
+  type: TaskEvent["type"],
+  extra: Partial<TaskEvent> = {},
+): TaskEvent {
+  return {
+    id: newId("tev"),
+    at: new Date().toISOString(),
+    by,
+    type,
+    note: extra.note ?? null,
+    fromStatus: extra.fromStatus ?? null,
+    toStatus: extra.toStatus ?? null,
+  };
+}
+
+export function visibleTasksForOwner(store: OwnerOsStore, owner: OwnerId): OwnerTask[] {
+  return store.tasks.filter((t) => {
+    if (t.cesarPrivate && owner !== "cesar") return false;
+    return true;
+  });
+}
+
+export async function updateTaskStatus(input: {
+  taskId: string;
+  owner: OwnerId;
+  status: TaskStatus;
+  note?: string;
+  blockedReason?: string;
+  blockedNextAction?: string;
+  evidenceNotes?: string;
+  verifiedBy?: OwnerId | null;
+}): Promise<OwnerTask | null> {
+  const store = await readOwnerStore();
+  const task = store.tasks.find((t) => t.id === input.taskId);
+  if (!task) return null;
+  if (task.cesarPrivate && input.owner !== "cesar") return null;
+
+  if (input.status === "blocked") {
+    if (!input.blockedReason?.trim() || !input.blockedNextAction?.trim()) {
+      throw new Error("Blocked tasks require a reason and next action.");
+    }
+  }
+
+  const from = task.status;
+  task.status = input.status;
+  task.updatedAt = new Date().toISOString();
+  if (input.evidenceNotes != null) task.evidenceNotes = input.evidenceNotes;
+  if (input.status === "blocked") {
+    task.blockedReason = input.blockedReason!.trim();
+    task.blockedNextAction = input.blockedNextAction!.trim();
+    task.history.push(
+      event(input.owner, "blocked", {
+        note: `${task.blockedReason} → ${task.blockedNextAction}`,
+        fromStatus: from,
+        toStatus: "blocked",
+      }),
+    );
+  } else if (input.status === "done") {
+    task.completedAt = new Date().toISOString();
+    task.verifiedBy = input.verifiedBy ?? input.owner;
+    task.blockedReason = null;
+    task.blockedNextAction = null;
+    task.history.push(
+      event(input.owner, "completed", {
+        note: input.note ?? null,
+        fromStatus: from,
+        toStatus: "done",
+      }),
+    );
+  } else {
+    if (from === "blocked") {
+      task.blockedReason = null;
+      task.blockedNextAction = null;
+    }
+    // open / in_progress — clear completion stamp when reopening
+    task.completedAt = null;
+    task.verifiedBy = null;
+    task.history.push(
+      event(input.owner, "status_changed", {
+        note: input.note ?? null,
+        fromStatus: from,
+        toStatus: input.status,
+      }),
+    );
+  }
+
+  await writeOwnerStore(store);
+  return task;
+}
+
+export function metricsIdempotencyKey(row: {
+  date: string;
+  barberId: string;
+  source: string;
+}): string {
+  return createHash("sha256")
+    .update(`${row.date}|${row.barberId}|${row.source}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+export type ParsedMetricRow = {
+  date: string;
+  barberId: string;
+  source: string;
+  eligibleCompletedVisits: number | null;
+  rebookingOffers: number | null;
+  confirmedImmediateNextVisits: number | null;
+  newClients: number | null;
+  returningClients: number | null;
+  cancellations: number | null;
+  noShows: number | null;
+  availableSlots: number | null;
+  contentPosted: number | null;
+  productsSold: number | null;
+  approvedPhotos: number | null;
+  firstTimeEligibleCohort: number | null;
+  firstTimeReturnedInWindow: number | null;
+  returnWindowDays: number | null;
+};
+
+function parseNullableInt(raw: string | undefined): number | null {
+  if (raw == null) return null;
+  const t = raw.trim();
+  if (t === "" || t.toLowerCase() === "null" || t === "?") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0) throw new Error(`Invalid number: ${raw}`);
+  return Math.trunc(n);
+}
+
+export function parseMetricsCsv(csvText: string): {
+  rows: ParsedMetricRow[];
+  errors: string[];
+} {
+  const lines = csvText
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return { rows: [], errors: ["CSV needs a header and at least one data row"] };
+
+  const header = splitCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+  const required = ["date", "barber_id", "source"];
+  for (const col of required) {
+    if (!header.includes(col)) {
+      return { rows: [], errors: [`Missing required column: ${col}`] };
+    }
+  }
+
+  const rows: ParsedMetricRow[] = [];
+  const errors: string[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCsvLine(lines[i]);
+    const get = (name: string) => {
+      const idx = header.indexOf(name);
+      return idx >= 0 ? cols[idx] : undefined;
+    };
+    try {
+      const date = (get("date") ?? "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("date must be YYYY-MM-DD");
+      const barberId = (get("barber_id") ?? "").trim();
+      const source = (get("source") ?? "").trim() || "manual";
+      if (!barberId) throw new Error("barber_id required");
+      rows.push({
+        date,
+        barberId,
+        source,
+        eligibleCompletedVisits: parseNullableInt(get("eligible_completed_visits")),
+        rebookingOffers: parseNullableInt(get("rebooking_offers")),
+        confirmedImmediateNextVisits: parseNullableInt(get("confirmed_immediate_next_visits")),
+        newClients: parseNullableInt(get("new_clients")),
+        returningClients: parseNullableInt(get("returning_clients")),
+        cancellations: parseNullableInt(get("cancellations")),
+        noShows: parseNullableInt(get("no_shows")),
+        availableSlots: parseNullableInt(get("available_slots")),
+        contentPosted: parseNullableInt(get("content_posted") ?? get("videos_made")),
+        productsSold: parseNullableInt(get("products_sold")),
+        approvedPhotos: parseNullableInt(get("approved_photos")),
+        firstTimeEligibleCohort: parseNullableInt(get("first_time_eligible_cohort")),
+        firstTimeReturnedInWindow: parseNullableInt(get("first_time_returned_in_window")),
+        returnWindowDays: parseNullableInt(get("return_window_days")),
+      });
+    } catch (error) {
+      errors.push(`Row ${i + 1}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  return { rows, errors };
+}
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (ch === "," && !inQuotes) {
+      out.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+export async function previewImport(
+  csvText: string,
+  owner: OwnerId,
+  filename: string,
+): Promise<{
+  batch: ImportBatch;
+  rows: ParsedMetricRow[];
+  duplicates: string[];
+}> {
+  const store = await readOwnerStore();
+  const { rows, errors } = parseMetricsCsv(csvText);
+  const existing = new Set(store.metrics.map((m) => metricsIdempotencyKey(m)));
+  const duplicates: string[] = [];
+  for (const row of rows) {
+    const key = metricsIdempotencyKey(row);
+    if (existing.has(key)) duplicates.push(`${row.date}/${row.barberId}/${row.source}`);
+  }
+
+  const batch: ImportBatch = {
+    id: newId("imp"),
+    uploadedBy: owner,
+    uploadedAt: new Date().toISOString(),
+    filename,
+    rowCount: rows.length,
+    acceptedCount: 0,
+    duplicateCount: duplicates.length,
+    errorCount: errors.length,
+    previewHash: createHash("sha256").update(csvText).digest("hex").slice(0, 16),
+    confirmed: false,
+    errors,
+    isDemo: store.isDemo,
+  };
+
+  store.importBatches.unshift(batch);
+  store.importBatches = store.importBatches.slice(0, 50);
+  await writeOwnerStore(store);
+
+  return { batch, rows, duplicates };
+}
+
+export async function confirmImport(
+  batchId: string,
+  rows: ParsedMetricRow[],
+  owner: OwnerId,
+): Promise<ImportBatch | null> {
+  const store = await readOwnerStore();
+  const batch = store.importBatches.find((b) => b.id === batchId);
+  if (!batch || batch.uploadedBy !== owner) return null;
+  if (batch.confirmed) return batch;
+
+  let accepted = 0;
+  let duplicates = 0;
+  const existing = new Map(store.metrics.map((m) => [metricsIdempotencyKey(m), m]));
+
+  for (const row of rows) {
+    const key = metricsIdempotencyKey(row);
+    if (existing.has(key)) {
+      duplicates += 1;
+      continue;
+    }
+    const metric: BarberDayMetrics = {
+      id: key,
+      ...row,
+      importedAt: new Date().toISOString(),
+      importBatchId: batch.id,
+    };
+    store.metrics.push(metric);
+    existing.set(key, metric);
+    accepted += 1;
+  }
+
+  batch.confirmed = true;
+  batch.acceptedCount = accepted;
+  batch.duplicateCount = duplicates;
+  await writeOwnerStore(store);
+  return batch;
+}
+
+/** Import ChatGPT/Cursor research CSV into recruitment prospects (no auto-send). */
+export async function importRecruitResearch(
+  csvText: string,
+  owner: OwnerId,
+): Promise<{
+  accepted: number;
+  duplicates: number;
+  errors: string[];
+  leads: RecruitLead[];
+}> {
+  const { rows, errors } = parseRecruitResearchCsv(csvText);
+  const store = await readOwnerStore();
+  const existing = new Set(
+    store.recruits.map((r) => dedupeKey({ name: r.name, publicHandle: r.publicHandle })),
+  );
+  const leads: RecruitLead[] = [];
+  let duplicates = 0;
+  const now = new Date().toISOString();
+
+  for (const row of rows) {
+    const key = dedupeKey(row);
+    if (existing.has(key)) {
+      duplicates += 1;
+      continue;
+    }
+    const lead: RecruitLead = {
+      id: newId("rec"),
+      name: row.name,
+      stage: "lead",
+      owner,
+      notes: row.notes,
+      priceBand: row.priceBand,
+      workSetting: row.workSetting,
+      publicHandle: row.publicHandle,
+      replied: false,
+      sourceUrl: row.sourceUrl,
+      draftOutreach: buildRecruitOutreachDraft(row),
+      nextFollowUpAt: null,
+      createdAt: now,
+      updatedAt: now,
+      outreachLog: [
+        {
+          at: now,
+          by: owner,
+          note: "Imported from research CSV — draft ready, not sent",
+        },
+      ],
+    };
+    store.recruits.unshift(lead);
+    existing.add(key);
+    leads.push(lead);
+  }
+
+  if (leads.length) {
+    store.notifications.unshift({
+      id: newId("ntf"),
+      kind: "agent_result",
+      title: `${leads.length} recruit prospects imported`,
+      body: "Drafts ready — you send. Auto-text blocked until messaging approved.",
+      ownerId: owner,
+      href: "/owner/pipelines",
+      createdAt: now,
+    });
+    await writeOwnerStore(store);
+  }
+
+  return { accepted: leads.length, duplicates, errors, leads };
+}
+
+export async function ensureRecruitDraft(
+  leadId: string,
+  owner: OwnerId,
+): Promise<RecruitLead | null> {
+  const store = await readOwnerStore();
+  const lead = store.recruits.find((r) => r.id === leadId);
+  if (!lead) return null;
+  lead.draftOutreach = buildRecruitOutreachDraft(lead);
+  lead.updatedAt = new Date().toISOString();
+  lead.outreachLog.push({
+    at: lead.updatedAt,
+    by: owner,
+    note: "Outreach draft refreshed (not sent)",
+  });
+  await writeOwnerStore(store);
+  return lead;
+}
+
+export { newId };

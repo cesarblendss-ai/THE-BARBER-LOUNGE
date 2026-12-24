@@ -19,6 +19,7 @@
     "test:barber-blocks": "npx tsx scripts/test-barber-blocks.ts",
     "test:booksy-availability": "npx tsx scripts/test-booksy-availability.ts",
     "test:booksy-handoff": "npx tsx scripts/test-booksy-handoff.ts",
+    "test:owner-os": "npx tsx scripts/test-owner-os.ts",
     "smoke:booksy-handoff": "npx tsx scripts/smoke-booksy-handoff.ts"
   },
   "dependencies": {

@@ -33,6 +33,7 @@ This folder is **read-write** for agents. It holds what's true *right now* — d
 | `tim-chao-youtube/` | Tim Chao (@thetimchao) YouTube captions — INDEX + per-video transcripts |
 | `EVERYTHING-PACK.md` | Full handoff — GitHub, Vercel, Twilio, Booksy IDs, scripts, env names, ChatGPT Site vs prod |
 | `CODEX-HANDOFF.md` | Short Codex paste block + full brief |
+| `owner-os.md` | Private Cesar/Alexis Owner OS — local preview, CSV import, no prod deploy |
 
 ## Agent workflow
 
