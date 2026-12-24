@@ -8,6 +8,7 @@ import { displayDayForDate, formatDisplayTime, formatSlotSuggestion } from "@/li
 import { parseTimeString } from "@/lib/booking-agent/availability";
 import type { ParsedSlot } from "@/lib/booking-agent/types";
 import {
+  dbClaimChairAndInsertAppointment,
   dbGetAppointmentByCode,
   dbInsertAppointment,
   dbLoadStore,
@@ -16,6 +17,7 @@ import {
   dbToggleBlockedSlot,
   dbUpdateAppointmentStatus,
 } from "@/lib/appointments-db";
+import { assertBooksySlotOpen } from "@/lib/booking-conflict";
 import { isDatabaseConfigured } from "@/lib/db";
 import { parseClockDisplay } from "@/lib/booksy-availability";
 import {
@@ -254,13 +256,44 @@ export async function createAppointmentRequest(
   }
 
   const barberKey = normalizeBarberKey(input.barberName);
+  const takenAlternatives = () =>
+    findAlternatives(
+      { isSlotTaken: (date, hour) => isSlotTaken(store, date, hour, barberKey || null) },
+      slot!,
+    );
 
+  // 1) Local store conflict (website appointments + busy blocks).
   if (isSlotTaken(store, slot.date, slot.hour, barberKey || null)) {
     return {
       ok: false,
       reason: "slot_taken",
+      alternatives: takenAlternatives(),
+    };
+  }
+
+  // 2) Live Booksy conflict — absolute rule, fail closed if calendar unreachable.
+  const booksyCheck = await assertBooksySlotOpen({
+    slotDate: slot.date,
+    preferredTime: input.preferredTime,
+    barberName: barberKey || null,
+  });
+  if (!booksyCheck.ok) {
+    return {
+      ok: false,
+      reason: booksyCheck.reason,
+      alternatives:
+        booksyCheck.reason === "slot_taken" ? takenAlternatives() : undefined,
+    };
+  }
+
+  // 3) Re-read local store (TOCTOU) before allocating an id.
+  const fresh = await readStore();
+  if (isSlotTaken(fresh, slot.date, slot.hour, barberKey || null)) {
+    return {
+      ok: false,
+      reason: "slot_taken",
       alternatives: findAlternatives(
-        { isSlotTaken: (date, hour) => isSlotTaken(store, date, hour, barberKey || null) },
+        { isSlotTaken: (date, hour) => isSlotTaken(fresh, date, hour, barberKey || null) },
         slot,
       ),
     };
@@ -283,32 +316,43 @@ export async function createAppointmentRequest(
     updatedAt: now,
   };
 
-  store.appointments.push(appointment);
-
   const bufferHours = collectPostCutBufferHours(slot.date, slot.hour);
-  for (const bufferHour of bufferHours) {
-    if (!isSlotTaken(store, slot.date, bufferHour, barberKey || null)) {
-      store.blockedSlots.push({
-        date: slot.date,
-        hour: bufferHour,
-        reason: `Buffer after ${appointment.confirmationCode}`,
-        barberName: barberKey || SHOP_WIDE_BARBER,
-      });
-    }
-  }
 
   try {
     if (isDatabaseConfigured()) {
-      await dbInsertAppointment(appointment);
-      if (bufferHours.length > 0) {
-        await dbSetBlockedHoursForDate(slot.date, bufferHours, {
-          mode: "add",
-          reason: `Buffer after ${appointment.confirmationCode}`,
-          barberName: barberKey || SHOP_WIDE_BARBER,
-        });
+      // 4a) Postgres: unique BlockedSlot claim + appointment in one transaction.
+      const claimed = await dbClaimChairAndInsertAppointment({
+        appointment,
+        barberName: barberKey || null,
+        bufferHours,
+      });
+      if (!claimed.ok) {
+        return {
+          ok: false,
+          reason: claimed.reason,
+          alternatives: claimed.reason === "slot_taken" ? takenAlternatives() : undefined,
+        };
       }
     } else {
-      await writeStore(store);
+      // 4b) JSON fallback: push appointment + chair hold, then write.
+      fresh.appointments.push(appointment);
+      fresh.blockedSlots.push({
+        date: slot.date,
+        hour: slot.hour,
+        reason: `Booked · ${appointment.confirmationCode}`,
+        barberName: barberKey || SHOP_WIDE_BARBER,
+      });
+      for (const bufferHour of bufferHours) {
+        if (!isSlotTaken(fresh, slot.date, bufferHour, barberKey || null)) {
+          fresh.blockedSlots.push({
+            date: slot.date,
+            hour: bufferHour,
+            reason: `Buffer after ${appointment.confirmationCode}`,
+            barberName: barberKey || SHOP_WIDE_BARBER,
+          });
+        }
+      }
+      await writeStore(fresh);
     }
   } catch (error) {
     console.error("[appointments] persist failed", error);

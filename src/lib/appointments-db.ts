@@ -151,6 +151,125 @@ export async function dbInsertAppointment(appointment: Appointment): Promise<voi
   });
 }
 
+function serviceConflictsWithBarber(service: string, barberKey: string): boolean {
+  const svc = service.toLowerCase();
+  if (!barberKey) {
+    // Unscoped "any" request conflicts with another unscoped hold only.
+    return !/\bwith\s+/i.test(service);
+  }
+  const first = barberKey.split(/\s+/)[0]?.toLowerCase() ?? "";
+  const matchesBarber =
+    svc.includes(`with ${barberKey.toLowerCase()}`) ||
+    (first.length > 0 && svc.includes(`with ${first}`));
+  const unscoped = !/\bwith\s+/i.test(service);
+  return matchesBarber || unscoped;
+}
+
+/**
+ * Atomically claim a chair hour before inserting the appointment.
+ * Named barber: BlockedSlot @@unique([date, hour, barberName]) is the lock.
+ * "Any available": rejects another unscoped same-hour appointment (Booksy live
+ * check already required an open chair).
+ */
+export async function dbClaimChairAndInsertAppointment(input: {
+  appointment: Appointment;
+  barberName?: string | null;
+  bufferHours?: number[];
+}): Promise<{ ok: true } | { ok: false; reason: "slot_taken" | "storage_error" }> {
+  const prisma = requirePrisma();
+  const barberKey = normalizeBarberKey(input.barberName);
+  const appointment = input.appointment;
+  const holdReason = `Booked · ${appointment.confirmationCode}`;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const activeSameHour = await tx.appointment.findMany({
+        where: {
+          slotDate: appointment.slotDate,
+          slotHour: appointment.slotHour,
+          status: { in: ["pending", "confirmed"] },
+        },
+      });
+
+      if (activeSameHour.some((row) => serviceConflictsWithBarber(row.service, barberKey))) {
+        throw new Error("SLOT_TAKEN");
+      }
+
+      if (barberKey) {
+        const shopWide = await tx.blockedSlot.findUnique({
+          where: {
+            date_hour_barberName: {
+              date: appointment.slotDate,
+              hour: appointment.slotHour,
+              barberName: SHOP_WIDE_BARBER,
+            },
+          },
+        });
+        if (shopWide) throw new Error("SLOT_TAKEN");
+
+        // Unique lock — second concurrent claim for this barber throws P2002.
+        await tx.blockedSlot.create({
+          data: {
+            date: appointment.slotDate,
+            hour: appointment.slotHour,
+            reason: holdReason,
+            barberName: barberKey,
+          },
+        });
+      }
+
+      await tx.appointment.create({
+        data: {
+          id: appointment.id,
+          confirmationCode: appointment.confirmationCode,
+          service: appointment.service,
+          preferredDay: appointment.preferredDay,
+          preferredTime: appointment.preferredTime,
+          slotDate: appointment.slotDate,
+          slotHour: appointment.slotHour,
+          name: appointment.name,
+          phone: appointment.phone,
+          guestCount: appointment.guestCount,
+          status: appointment.status,
+          createdAt: new Date(appointment.createdAt),
+          updatedAt: new Date(appointment.updatedAt),
+        },
+      });
+
+      if (barberKey) {
+        for (const bufferHour of input.bufferHours ?? []) {
+          if (bufferHour === appointment.slotHour) continue;
+          try {
+            await tx.blockedSlot.create({
+              data: {
+                date: appointment.slotDate,
+                hour: bufferHour,
+                reason: `Buffer after ${appointment.confirmationCode}`,
+                barberName: barberKey,
+              },
+            });
+          } catch {
+            // Buffer hour already held — fine; chair claim already succeeded.
+          }
+        }
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      message === "SLOT_TAKEN" ||
+      message.includes("Unique constraint") ||
+      message.includes("unique constraint") ||
+      (error as { code?: string })?.code === "P2002"
+    ) {
+      return { ok: false, reason: "slot_taken" };
+    }
+    console.error("[appointments-db] claim+insert failed", error);
+    return { ok: false, reason: "storage_error" };
+  }
+}
+
 export async function dbUpdateAppointmentStatus(
   id: string,
   status: AppointmentStatus,
