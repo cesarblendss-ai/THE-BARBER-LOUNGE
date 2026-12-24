@@ -27,13 +27,15 @@ export function ConditionalSiteChrome({
 }: ConditionalSiteChromeProps) {
   const pathname = usePathname();
   const isBookRoute = pathname === "/book" || pathname.startsWith("/book/");
+  const isOwnerRoute = pathname === "/owner" || pathname.startsWith("/owner/");
 
   useEffect(() => {
     document.body.classList.toggle("tim-book-route", isBookRoute);
     return () => document.body.classList.remove("tim-book-route");
   }, [isBookRoute]);
 
-  if (isBookRoute) {
+  // Private owner OS — no public header/footer/chat/booking chrome
+  if (isBookRoute || isOwnerRoute) {
     return (
       <LanguageProvider>
         <main id="main-content" tabIndex={-1} className="relative z-10">

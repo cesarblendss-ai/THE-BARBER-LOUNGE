@@ -1,0 +1,7 @@
+date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
+2026-12-22,cesar,booksy_agg,5,4,3,1,4,0,0,7,1,2,,,30
+2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,1,,,30
+2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,,,,30
+2026-12-22,rami,booksy_agg,4,3,2,0,4,0,1,6,0,0,3,1,30
+2026-12-22,sunny,booksy_agg,3,2,1,1,2,0,0,5,,,null,null,30
+2026-12-22,lou,booksy_agg,2,1,0,2,0,0,0,4,0,0,,,30

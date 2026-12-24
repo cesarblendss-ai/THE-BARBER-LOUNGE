@@ -1,6 +1,6 @@
 # Repo Layout — Key Paths
 
-**Last verified:** 2026-11-06 (book-first `/` → `/book` + calendar sync agent)
+**Last verified:** 2026-12-24 (Owner OS `/owner` private ops + book-first `/` → `/book`)
 
 Quick map for agents navigating the codebase. Architecture rationale: `docs/org-conventions/tech-stack-decisions.md`.
 
@@ -52,6 +52,11 @@ the-barber-lounge/
 | `/admin/analytics` | `src/app/admin/analytics/page.tsx` | Postgres dashboard |
 | `/admin/notifications` | `src/app/admin/notifications/page.tsx` | ntfy setup |
 | `/admin/sms-setup` | `src/app/admin/sms-setup/page.tsx` | Twilio status UI |
+| `/owner` | `src/app/owner/page.tsx` | Private Owner OS Today (Cesar/Alexis) |
+| `/owner/login` | `src/app/owner/login/page.tsx` | Owner key sign-in |
+| `/owner/performance` | `src/app/owner/performance/page.tsx` | Weekly barber scorecard |
+| `/owner/import` | `src/app/owner/import/page.tsx` | Aggregate CSV import |
+| `/owner/pipelines` | `src/app/owner/pipelines/page.tsx` | Content + recruiting pipelines |
 
 ### API routes (`src/app/api/`)
 
@@ -69,6 +74,11 @@ the-barber-lounge/
 | `/api/analytics/summary` | `analytics/summary/route.ts` | Dashboard data |
 | `/api/site-content` | `site-content/route.ts` | Edit mode saves |
 | `/api/admin/edit-auth` | `admin/edit-auth/route.ts` | Admin cookie auth |
+| `/api/owner/auth` | `owner/auth/route.ts` | Cesar/Alexis Owner OS session |
+| `/api/owner/tasks` | `owner/tasks/route.ts` | Today + task status updates |
+| `/api/owner/performance` | `owner/performance/route.ts` | Weekly aggregates |
+| `/api/owner/import` | `owner/import/route.ts` | CSV preview/confirm |
+| `/api/owner/pipelines` | `owner/pipelines/route.ts` | Content + recruit stages |
 | `/api/upload-gallery` | `upload-gallery/route.ts` | Gallery uploads |
 | `/api/upload-hero-video` | `upload-hero-video/route.ts` | Hero video upload |
 | `/api/classify-gallery` | `classify-gallery/route.ts` | AI gallery sort |

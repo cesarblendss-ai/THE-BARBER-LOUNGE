@@ -39,6 +39,9 @@ yarn-error.log*
 # ephemeral availability sync meta (written by cron /api)
 /data/availability-sync.json
 
+# Owner OS runtime stores (demo + live JSON); keep fixtures in scripts/fixtures/
+/data/owner-os/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
