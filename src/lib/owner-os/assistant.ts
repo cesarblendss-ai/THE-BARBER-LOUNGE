@@ -111,6 +111,8 @@ async function simulatedTurn(
     );
     toolResults.push(proposed);
     if (proposed.proposalId) proposalIds.push(proposed.proposalId);
+  } else if (/recruit|prospect|outreach|garage barber/.test(lower)) {
+    toolResults.push(await executeTool(owner, "get_pipeline", { kind: "recruit" }, { threadId }));
   } else if (/import|booksy|data freshness|stale/.test(lower)) {
     toolResults.push(await executeTool(owner, "get_latest_import", {}, { threadId }));
   } else if (/playbook|standard|sop/.test(lower)) {

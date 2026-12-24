@@ -35,6 +35,9 @@ type Payload = {
   content: ContentItem[];
   recruits: RecruitLead[];
   roster?: RosterEntry[];
+  researchPrompt?: string;
+  autoSendEnabled?: boolean;
+  autoSendBlocker?: string;
 };
 
 function fmt(n: number | null | undefined): string {
@@ -43,7 +46,7 @@ function fmt(n: number | null | undefined): string {
 
 export function PipelinesPanel() {
   const router = useRouter();
-  const [tab, setTab] = useState<"content" | "recruit">("content");
+  const [tab, setTab] = useState<"content" | "recruit">("recruit");
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -52,6 +55,9 @@ export function PipelinesPanel() {
   const [priceBand, setPriceBand] = useState("$45");
   const [workSetting, setWorkSetting] = useState<RecruitWorkSetting>("garage");
   const [publicHandle, setPublicHandle] = useState("");
+  const [csvText, setCsvText] = useState("");
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/owner/pipelines");
@@ -79,8 +85,19 @@ export function PipelinesPanel() {
     const contacted = recruits.filter((r) => r.stage !== "lead").length;
     const replied = recruits.filter((r) => r.replied).length;
     const closed = recruits.filter((r) => r.stage === "agreement").length;
-    return { total: recruits.length, contacted, replied, closed };
+    const withDraft = recruits.filter((r) => r.draftOutreach).length;
+    return { total: recruits.length, contacted, replied, closed, withDraft };
   }, [data?.recruits]);
+
+  async function copyText(label: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      setCopied("Copy failed — select manually");
+    }
+  }
 
   async function patch(kind: "content" | "recruit", id: string, stage: string) {
     await fetch("/api/owner/pipelines", {
@@ -95,7 +112,21 @@ export function PipelinesPanel() {
     await fetch("/api/owner/pipelines", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "recruit", id, replied, note: replied ? "Marked replied" : "Cleared replied" }),
+      body: JSON.stringify({
+        kind: "recruit",
+        id,
+        replied,
+        note: replied ? "Marked replied" : "Cleared replied",
+      }),
+    });
+    await load();
+  }
+
+  async function refreshDraft(id: string) {
+    await fetch("/api/owner/pipelines", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "recruit", id, action: "refresh_draft" }),
     });
     await load();
   }
@@ -123,6 +154,32 @@ export function PipelinesPanel() {
     await load();
   }
 
+  async function importCsv() {
+    setImportNote(null);
+    const res = await fetch("/api/owner/pipelines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "recruit_import", csvText }),
+    });
+    const json = (await res.json()) as {
+      error?: string;
+      accepted?: number;
+      duplicates?: number;
+      errors?: string[];
+      note?: string;
+    };
+    if (!res.ok) {
+      setImportNote(json.error ?? "Import failed");
+      return;
+    }
+    setImportNote(
+      `Imported ${json.accepted ?? 0} · skipped ${json.duplicates ?? 0} dupes` +
+        (json.errors?.length ? ` · ${json.errors.length} row errors` : ""),
+    );
+    setCsvText("");
+    await load();
+  }
+
   if (error) return <p className="text-[17px] underline">{error}</p>;
   if (!data) return <p className="text-[17px] text-[var(--owner-muted)]">Loading pipelines…</p>;
 
@@ -137,13 +194,13 @@ export function PipelinesPanel() {
       <div>
         <h1 className="text-4xl font-bold tracking-tight">Pipelines</h1>
         <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
-          Reels + recruiting · you send messages yourself
+          Reels + recruiting
           {data.isDemo ? " · DEMO" : ""}
         </p>
       </div>
 
       <div className="flex rounded-2xl bg-white p-1">
-        {(["content", "recruit"] as const).map((id) => (
+        {(["recruit", "content"] as const).map((id) => (
           <button
             key={id}
             type="button"
@@ -198,15 +255,11 @@ export function PipelinesPanel() {
           ) : (
             data.content.map((c) => (
               <article key={c.id} className="rounded-[28px] bg-white p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-lg font-semibold">{c.title}</p>
-                    <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
-                      {c.barberId ? rosterMap.get(c.barberId) ?? c.barberId : "Shop"} ·{" "}
-                      {CONTENT_STAGES.find((s) => s.value === c.stage)?.label ?? c.stage}
-                    </p>
-                  </div>
-                </div>
+                <p className="text-lg font-semibold">{c.title}</p>
+                <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
+                  {c.barberId ? rosterMap.get(c.barberId) ?? c.barberId : "Shop"} ·{" "}
+                  {CONTENT_STAGES.find((s) => s.value === c.stage)?.label ?? c.stage}
+                </p>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-[var(--owner-soft)] px-3 py-3">
                     <p className="text-[13px] text-[var(--owner-muted)]">Views</p>
@@ -237,10 +290,14 @@ export function PipelinesPanel() {
       ) : (
         <section className="space-y-4">
           <div className="rounded-[28px] bg-[var(--owner-accent)] p-5 text-white">
-            <p className="text-[15px] text-white/80">Outreach math</p>
+            <p className="text-[15px] text-white/80">Recruitment does the hunting</p>
             <p className="mt-2 text-[17px] leading-snug text-white/95">
-              Reach 10, close 0 — problem. Reach 20, close 1. Need ~100 to close 5. Garage / $40–$50
-              Booksy chairs are easier targets — still hit shop barbers too.
+              1) Copy the research prompt into Cursor or ChatGPT. 2) Paste the CSV here. 3) Copy each
+              draft and send it yourself. Auto-text stays off until Twilio KYC + your approval —
+              wasting hours searching is the part we kill first.
+            </p>
+            <p className="mt-3 text-[13px] text-white/75">
+              {data.autoSendBlocker ?? "No auto-send in this build."}
             </p>
             <div className="mt-4 grid grid-cols-4 gap-2 text-center">
               <div>
@@ -248,8 +305,8 @@ export function PipelinesPanel() {
                 <p className="text-[12px] text-white/80">Prospects</p>
               </div>
               <div>
-                <p className="text-2xl font-bold">{funnel.contacted}</p>
-                <p className="text-[12px] text-white/80">Reached</p>
+                <p className="text-2xl font-bold">{funnel.withDraft}</p>
+                <p className="text-[12px] text-white/80">Drafts</p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{funnel.replied}</p>
@@ -262,9 +319,54 @@ export function PipelinesPanel() {
             </div>
           </div>
 
+          <div className="space-y-3 rounded-[28px] bg-white p-4">
+            <p className="text-[17px] font-semibold">Step 1 — Research prompt</p>
+            <p className="text-[15px] text-[var(--owner-muted)]">
+              Paste into a new Cursor agent or ChatGPT. It returns a CSV of garage / $40–$50 Booksy
+              targets (and shop barbers). No fake phone numbers.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                void copyText("prompt", data.researchPrompt ?? "Prompt unavailable — reload")
+              }
+              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
+            >
+              {copied === "prompt" ? "Copied" : "Copy ChatGPT / Cursor prompt"}
+            </button>
+            <details className="rounded-2xl bg-[var(--owner-input)] px-3 py-2 text-[13px] text-[var(--owner-muted-2)]">
+              <summary className="cursor-pointer text-[15px] font-semibold">Preview prompt</summary>
+              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-sans">
+                {data.researchPrompt}
+              </pre>
+            </details>
+          </div>
+
+          <div className="space-y-3 rounded-[28px] bg-white p-4">
+            <p className="text-[17px] font-semibold">Step 2 — Paste research CSV</p>
+            <textarea
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              rows={6}
+              placeholder={"name,price_band,work_setting,public_handle,area,notes,source_url\n..."}
+              className="w-full rounded-2xl bg-[var(--owner-input)] px-3 py-3 text-[15px]"
+            />
+            <button
+              type="button"
+              disabled={!csvText.trim()}
+              onClick={() => void importCsv()}
+              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white disabled:opacity-40"
+            >
+              Import prospects + generate drafts
+            </button>
+            {importNote ? (
+              <p className="text-[15px] text-[var(--owner-accent)]">{importNote}</p>
+            ) : null}
+          </div>
+
           <div className="space-y-2 rounded-[28px] bg-white p-4">
             <p className="text-[15px] font-semibold text-[var(--owner-muted-2)]">
-              Add a prospect (you text them — we only log)
+              Or add one by hand
             </p>
             <input
               value={name}
@@ -304,15 +406,19 @@ export function PipelinesPanel() {
             <button
               type="button"
               onClick={() => void create("recruit")}
-              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
+              className="flex h-12 w-full items-center justify-center rounded-2xl bg-[var(--owner-soft)] text-[17px] font-semibold text-[var(--owner-accent)]"
             >
               Add to prospect list
             </button>
           </div>
 
+          <p className="text-[15px] text-[var(--owner-muted)]">
+            Step 3 — Copy draft → send in IG/Booksy/SMS yourself → mark Contacted / Answered.
+          </p>
+
           {prospects.length === 0 ? (
             <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
-              No prospects yet — add garage Booksy chairs for tomorrow&apos;s outreach.
+              No prospects yet — run the research prompt and import the CSV.
             </p>
           ) : (
             prospects.map((r) => (
@@ -337,14 +443,46 @@ export function PipelinesPanel() {
                 {r.notes ? (
                   <p className="mt-2 text-[15px] text-[var(--owner-muted-2)]">{r.notes}</p>
                 ) : null}
+                {r.draftOutreach ? (
+                  <div className="mt-3 rounded-2xl bg-[var(--owner-soft)] px-3 py-3">
+                    <p className="text-[13px] font-semibold text-[var(--owner-accent)]">
+                      Draft (not sent)
+                    </p>
+                    <p className="mt-1 text-[15px] text-[var(--owner-muted-2)]">{r.draftOutreach}</p>
+                    <button
+                      type="button"
+                      onClick={() => void copyText(r.id, r.draftOutreach!)}
+                      className="mt-2 flex h-12 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[15px] font-semibold text-white"
+                    >
+                      {copied === r.id ? "Copied — paste & send" : "Copy draft to send"}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void refreshDraft(r.id)}
+                    className="mt-3 flex h-12 w-full items-center justify-center rounded-2xl bg-[var(--owner-soft)] text-[15px] font-semibold text-[var(--owner-accent)]"
+                  >
+                    Generate draft
+                  </button>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => void patchRecruitFlags(r.id, !r.replied)}
-                    className="flex h-12 items-center rounded-2xl bg-[var(--owner-soft)] px-4 text-[15px] font-semibold text-[var(--owner-accent)]"
+                    className="flex h-12 items-center rounded-2xl bg-[var(--owner-input)] px-4 text-[15px] font-semibold text-[var(--owner-muted-2)]"
                   >
                     {r.replied ? "Clear answered" : "Mark answered"}
                   </button>
+                  {!r.draftOutreach ? null : (
+                    <button
+                      type="button"
+                      onClick={() => void refreshDraft(r.id)}
+                      className="flex h-12 items-center rounded-2xl bg-[var(--owner-input)] px-4 text-[15px] font-semibold text-[var(--owner-muted-2)]"
+                    >
+                      Refresh draft
+                    </button>
+                  )}
                 </div>
                 <select
                   value={r.stage}

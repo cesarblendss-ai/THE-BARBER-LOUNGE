@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getOwnerFromRequest, unauthorizedOwnerResponse } from "@/lib/owner-os/auth";
 import { assertSameOrigin } from "@/lib/owner-os/csrf";
-import { newId, readOwnerStore, writeOwnerStore } from "@/lib/owner-os/store";
+import { RECRUIT_RESEARCH_PROMPT } from "@/lib/owner-os/recruit-research";
+import {
+  ensureRecruitDraft,
+  importRecruitResearch,
+  newId,
+  readOwnerStore,
+  writeOwnerStore,
+} from "@/lib/owner-os/store";
 import type { ContentStage, RecruitStage, RecruitWorkSetting } from "@/lib/owner-os/types";
 
 export const runtime = "nodejs";
@@ -16,6 +23,10 @@ export async function GET(request: NextRequest) {
     isDemo: store.isDemo,
     content: store.content,
     recruits: store.recruits,
+    researchPrompt: RECRUIT_RESEARCH_PROMPT,
+    autoSendEnabled: false,
+    autoSendBlocker:
+      "Twilio Trust Hub KYC + owner approval required before any auto-text. Until then: research → import → draft → you send.",
     roster: store.roster
       .filter((b) => b.active)
       .map((b) => ({ id: b.id, shortName: b.shortName, displayName: b.displayName })),
@@ -36,6 +47,7 @@ export async function PATCH(request: NextRequest) {
     note?: string;
     views?: number | null;
     comments?: number | null;
+    action?: "refresh_draft";
   };
   try {
     body = (await request.json()) as typeof body;
@@ -60,6 +72,11 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (body.kind === "recruit") {
+    if (body.action === "refresh_draft" && body.id) {
+      const lead = await ensureRecruitDraft(body.id, owner);
+      if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return NextResponse.json({ lead });
+    }
     const lead = store.recruits.find((r) => r.id === body.id);
     if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
     if (body.stage) lead.stage = body.stage as RecruitStage;
@@ -84,7 +101,7 @@ export async function POST(request: NextRequest) {
   if (csrf) return NextResponse.json({ error: csrf }, { status: 403 });
 
   let body: {
-    kind?: "content" | "recruit";
+    kind?: "content" | "recruit" | "recruit_import";
     title?: string;
     name?: string;
     notes?: string;
@@ -92,11 +109,20 @@ export async function POST(request: NextRequest) {
     priceBand?: string | null;
     workSetting?: RecruitWorkSetting | null;
     publicHandle?: string | null;
+    csvText?: string;
   };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  if (body.kind === "recruit_import" && body.csvText?.trim()) {
+    const result = await importRecruitResearch(body.csvText, owner);
+    return NextResponse.json({
+      ...result,
+      note: "Prospects imported with drafts. Messaging is never automatic in this sprint.",
+    });
   }
 
   const store = await readOwnerStore();
@@ -126,16 +152,22 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.kind === "recruit" && body.name?.trim()) {
+    const { buildRecruitOutreachDraft } = await import("@/lib/owner-os/recruit-research");
+    const partial = {
+      name: body.name.trim(),
+      priceBand: body.priceBand ?? null,
+      workSetting: body.workSetting ?? ("unknown" as const),
+      publicHandle: body.publicHandle?.trim() || null,
+    };
     const lead = {
       id: newId("rec"),
-      name: body.name.trim(),
+      ...partial,
       stage: "lead" as const,
       owner,
       notes: body.notes ?? null,
-      priceBand: body.priceBand ?? null,
-      workSetting: body.workSetting ?? "unknown",
-      publicHandle: body.publicHandle?.trim() || null,
       replied: false,
+      draftOutreach: buildRecruitOutreachDraft(partial),
+      sourceUrl: null,
       nextFollowUpAt: null,
       createdAt: now,
       updatedAt: now,

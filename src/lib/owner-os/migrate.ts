@@ -25,6 +25,8 @@ export function migrateOwnerStore(store: OwnerOsStore): OwnerOsStore {
       workSetting: r.workSetting ?? "unknown",
       publicHandle: r.publicHandle ?? null,
       replied: r.replied ?? false,
+      draftOutreach: r.draftOutreach ?? null,
+      sourceUrl: r.sourceUrl ?? null,
     })),
   };
 }

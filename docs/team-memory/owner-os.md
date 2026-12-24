@@ -22,6 +22,7 @@ Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone
 | Today (Priority + top 3; rest collapsed) | Implemented & verified |
 | Performance (products / rebooks / videos) | Implemented & verified |
 | Pipelines Reels + Recruitment prospects | Implemented & verified |
+| Recruit research prompt → CSV import → drafts | Implemented — **no auto-send** (Twilio KYC) |
 | Import | Implemented & verified |
 | AI assistant + typed tools | Implemented — **simulated** without `OPENAI_API_KEY`; live path wired |
 | Approvals (propose → approve → execute) | Implemented & verified |

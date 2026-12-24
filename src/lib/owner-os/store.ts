@@ -3,6 +3,11 @@ import { promises as fs } from "fs";
 import path from "path";
 
 import { migrateOwnerStore } from "@/lib/owner-os/migrate";
+import {
+  buildRecruitOutreachDraft,
+  dedupeKey,
+  parseRecruitResearchCsv,
+} from "@/lib/owner-os/recruit-research";
 import { createEmptyOwnerStore, seedDemoOwnerStore } from "@/lib/owner-os/seed";
 import type {
   BarberDayMetrics,
@@ -10,6 +15,7 @@ import type {
   OwnerId,
   OwnerOsStore,
   OwnerTask,
+  RecruitLead,
   TaskEvent,
   TaskStatus,
 } from "@/lib/owner-os/types";
@@ -349,6 +355,93 @@ export async function confirmImport(
   batch.duplicateCount = duplicates;
   await writeOwnerStore(store);
   return batch;
+}
+
+/** Import ChatGPT/Cursor research CSV into recruitment prospects (no auto-send). */
+export async function importRecruitResearch(
+  csvText: string,
+  owner: OwnerId,
+): Promise<{
+  accepted: number;
+  duplicates: number;
+  errors: string[];
+  leads: RecruitLead[];
+}> {
+  const { rows, errors } = parseRecruitResearchCsv(csvText);
+  const store = await readOwnerStore();
+  const existing = new Set(
+    store.recruits.map((r) => dedupeKey({ name: r.name, publicHandle: r.publicHandle })),
+  );
+  const leads: RecruitLead[] = [];
+  let duplicates = 0;
+  const now = new Date().toISOString();
+
+  for (const row of rows) {
+    const key = dedupeKey(row);
+    if (existing.has(key)) {
+      duplicates += 1;
+      continue;
+    }
+    const lead: RecruitLead = {
+      id: newId("rec"),
+      name: row.name,
+      stage: "lead",
+      owner,
+      notes: row.notes,
+      priceBand: row.priceBand,
+      workSetting: row.workSetting,
+      publicHandle: row.publicHandle,
+      replied: false,
+      sourceUrl: row.sourceUrl,
+      draftOutreach: buildRecruitOutreachDraft(row),
+      nextFollowUpAt: null,
+      createdAt: now,
+      updatedAt: now,
+      outreachLog: [
+        {
+          at: now,
+          by: owner,
+          note: "Imported from research CSV — draft ready, not sent",
+        },
+      ],
+    };
+    store.recruits.unshift(lead);
+    existing.add(key);
+    leads.push(lead);
+  }
+
+  if (leads.length) {
+    store.notifications.unshift({
+      id: newId("ntf"),
+      kind: "agent_result",
+      title: `${leads.length} recruit prospects imported`,
+      body: "Drafts ready — you send. Auto-text blocked until messaging approved.",
+      ownerId: owner,
+      href: "/owner/pipelines",
+      createdAt: now,
+    });
+    await writeOwnerStore(store);
+  }
+
+  return { accepted: leads.length, duplicates, errors, leads };
+}
+
+export async function ensureRecruitDraft(
+  leadId: string,
+  owner: OwnerId,
+): Promise<RecruitLead | null> {
+  const store = await readOwnerStore();
+  const lead = store.recruits.find((r) => r.id === leadId);
+  if (!lead) return null;
+  lead.draftOutreach = buildRecruitOutreachDraft(lead);
+  lead.updatedAt = new Date().toISOString();
+  lead.outreachLog.push({
+    at: lead.updatedAt,
+    by: owner,
+    note: "Outreach draft refreshed (not sent)",
+  });
+  await writeOwnerStore(store);
+  return lead;
 }
 
 export { newId };

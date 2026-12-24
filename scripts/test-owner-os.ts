@@ -251,6 +251,26 @@ async function main() {
   );
   console.log("  ✓ playbook search stays clear of Cesar-private topics");
 
+  const { parseRecruitResearchCsv, buildRecruitOutreachDraft } = await import(
+    "../src/lib/owner-os/recruit-research"
+  );
+  const sample = `name,price_band,work_setting,public_handle,area,notes,source_url
+Test Fade,$45,garage,test.fade,Antioch,garage cuts,
+`;
+  const parsedRecruits = parseRecruitResearchCsv(sample);
+  assert.equal(parsedRecruits.errors.length, 0);
+  assert.equal(parsedRecruits.rows.length, 1);
+  assert.equal(parsedRecruits.rows[0].workSetting, "garage");
+  const draft = buildRecruitOutreachDraft(parsedRecruits.rows[0]);
+  assert.ok(draft.includes("Barber Lounge"));
+  assert.ok(!/guaranteed|\$280|auto-send/i.test(draft));
+  const { importRecruitResearch } = await import("../src/lib/owner-os/store");
+  const imported = await importRecruitResearch(sample, "cesar");
+  assert.equal(imported.accepted, 1);
+  const importedAgain = await importRecruitResearch(sample, "cesar");
+  assert.equal(importedAgain.duplicates, 1);
+  console.log("  ✓ recruit research CSV + draft + dedupe");
+
   console.log("\nAll Owner OS tests passed.");
 }
 

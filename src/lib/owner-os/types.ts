@@ -161,6 +161,9 @@ export type RecruitLead = {
   publicHandle?: string | null;
   /** Did they answer outreach? Manual log only */
   replied?: boolean;
+  /** Copy/paste draft — never auto-sent */
+  draftOutreach?: string | null;
+  sourceUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Never auto-send messages — log only */

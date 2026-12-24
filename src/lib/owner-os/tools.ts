@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 
 import { aggregateMetrics, formatPct } from "@/lib/owner-os/metrics";
-import { newId, readOwnerStore, visibleTasksForOwner, writeOwnerStore } from "@/lib/owner-os/store";
+import { ensureRecruitDraft, newId, readOwnerStore, visibleTasksForOwner, writeOwnerStore } from "@/lib/owner-os/store";
 import { isOverdue, tasksForHome } from "@/lib/owner-os/today";
 import type {
   OwnerId,
@@ -465,6 +465,20 @@ export const TOOL_DEFINITIONS = [
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "draft_recruitment_message",
+      description:
+        "Refresh a respectful outreach draft for a recruit lead — does NOT send messages",
+      parameters: {
+        type: "object",
+        properties: { prospect_id: { type: "string" } },
+        required: ["prospect_id"],
+        additionalProperties: false,
+      },
+    },
+  },
 ];
 
 export async function executeTool(
@@ -512,6 +526,19 @@ export async function executeTool(
         reviewDate: (args.review_date as string | null) ?? null,
         threadId: ctx?.threadId,
       });
+    case "draft_recruitment_message": {
+      const lead = await ensureRecruitDraft(String(args.prospect_id ?? ""), owner);
+      if (!lead) {
+        return { ok: false, tool: "draft_recruitment_message", detail: "Prospect not found" };
+      }
+      return {
+        ok: true,
+        tool: "draft_recruitment_message",
+        detail: "Draft ready — not sent. Copy from Pipelines → Recruitment.",
+        data: { id: lead.id, draftOutreach: lead.draftOutreach },
+        citations: [{ label: lead.name, id: lead.id }],
+      };
+    }
     default:
       return { ok: false, tool: name, detail: `Unknown or forbidden tool: ${name}` };
   }
