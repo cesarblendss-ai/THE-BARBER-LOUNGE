@@ -1,6 +1,6 @@
 import type { OwnerOsStore } from "@/lib/owner-os/types";
 
-/** Additive migration for stores created before agentic fields. */
+/** Additive migration for stores created before agentic / ops-metric fields. */
 export function migrateOwnerStore(store: OwnerOsStore): OwnerOsStore {
   return {
     ...store,
@@ -9,5 +9,22 @@ export function migrateOwnerStore(store: OwnerOsStore): OwnerOsStore {
     agentRuns: store.agentRuns ?? [],
     threads: store.threads ?? [],
     playbook: store.playbook ?? [],
+    metrics: (store.metrics ?? []).map((m) => ({
+      ...m,
+      productsSold: m.productsSold ?? null,
+    })),
+    content: (store.content ?? []).map((c) => ({
+      ...c,
+      barberId: c.barberId ?? null,
+      views: c.views ?? null,
+      comments: c.comments ?? null,
+    })),
+    recruits: (store.recruits ?? []).map((r) => ({
+      ...r,
+      priceBand: r.priceBand ?? null,
+      workSetting: r.workSetting ?? "unknown",
+      publicHandle: r.publicHandle ?? null,
+      replied: r.replied ?? false,
+    })),
   };
 }

@@ -82,6 +82,8 @@ export type BarberDayMetrics = {
   noShows: number | null;
   availableSlots: number | null;
   contentPosted: number | null;
+  /** Retail / product units sold (manual or imported aggregate) */
+  productsSold: number | null;
   approvedPhotos: number | null;
   /** Cohort: first-time clients in period who returned within returnWindowDays */
   firstTimeEligibleCohort: number | null;
@@ -122,10 +124,15 @@ export type ContentItem = {
   stage: ContentStage;
   source: AttributionSource;
   owner: OwnerId;
+  /** Barber featured / who filmed — roster id or null for shop-wide */
+  barberId?: string | null;
   notes?: string | null;
   nextFollowUpAt?: string | null;
   inquiryCount: number | null;
   bookingCount: number | null;
+  /** Manual engagement — never invent; null = unknown */
+  views: number | null;
+  comments: number | null;
   createdAt: string;
   updatedAt: string;
   history: Array<{ at: string; by: OwnerId; note: string }>;
@@ -138,6 +145,8 @@ export type RecruitStage =
   | "fit_confirmed"
   | "agreement";
 
+export type RecruitWorkSetting = "garage" | "shop" | "mobile" | "unknown";
+
 export type RecruitLead = {
   id: string;
   name: string;
@@ -145,6 +154,13 @@ export type RecruitLead = {
   owner: OwnerId;
   notes?: string | null;
   nextFollowUpAt?: string | null;
+  /** Public Booksy-style price band for targeting — not verified income */
+  priceBand?: string | null;
+  workSetting?: RecruitWorkSetting | null;
+  /** Public handle / area hint only — no client PII */
+  publicHandle?: string | null;
+  /** Did they answer outreach? Manual log only */
+  replied?: boolean;
   createdAt: string;
   updatedAt: string;
   /** Never auto-send messages — log only */

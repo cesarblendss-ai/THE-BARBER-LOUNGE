@@ -19,7 +19,10 @@ Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone
 | Module | Status |
 |--------|--------|
 | Shell + demo login | Implemented & verified |
-| Today / Performance / Import / Pipelines | Implemented & verified |
+| Today (Priority + top 3; rest collapsed) | Implemented & verified |
+| Performance (products / rebooks / videos) | Implemented & verified |
+| Pipelines Reels + Recruitment prospects | Implemented & verified |
+| Import | Implemented & verified |
 | AI assistant + typed tools | Implemented — **simulated** without `OPENAI_API_KEY`; live path wired |
 | Approvals (propose → approve → execute) | Implemented & verified |
 | Inbox | Implemented |

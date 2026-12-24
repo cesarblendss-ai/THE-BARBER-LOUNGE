@@ -88,9 +88,14 @@ export function aggregateMetrics(rows: BarberDayMetrics[]): {
   noShows: number | null;
   availableSlots: number | null;
   contentPosted: number | null;
+  productsSold: number | null;
   approvedPhotos: number | null;
   firstTimeEligibleCohort: number | null;
   firstTimeReturnedInWindow: number | null;
+  /** Alias for owners: clients rebooked = confirmed next visits */
+  clientsRebooked: number | null;
+  /** Alias for owners: videos made = content posted */
+  videosMade: number | null;
   rebook: RateResult;
   offer: RateResult;
   retention: RateResult;
@@ -104,6 +109,7 @@ export function aggregateMetrics(rows: BarberDayMetrics[]): {
   const noShows = sumNullable(rows.map((r) => r.noShows));
   const availableSlots = sumNullable(rows.map((r) => r.availableSlots));
   const contentPosted = sumNullable(rows.map((r) => r.contentPosted));
+  const productsSold = sumNullable(rows.map((r) => r.productsSold));
   const approvedPhotos = sumNullable(rows.map((r) => r.approvedPhotos));
   const firstTimeEligibleCohort = sumNullable(rows.map((r) => r.firstTimeEligibleCohort));
   const firstTimeReturnedInWindow = sumNullable(rows.map((r) => r.firstTimeReturnedInWindow));
@@ -129,9 +135,12 @@ export function aggregateMetrics(rows: BarberDayMetrics[]): {
     noShows,
     availableSlots,
     contentPosted,
+    productsSold,
     approvedPhotos,
     firstTimeEligibleCohort,
     firstTimeReturnedInWindow,
+    clientsRebooked: confirmedImmediateNextVisits,
+    videosMade: contentPosted,
     rebook: rebookRate(base),
     offer: offerRate(base),
     retention: actualRetentionRate(base),

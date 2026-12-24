@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { ContentItem, ContentStage, RecruitLead, RecruitStage } from "@/lib/owner-os/types";
+import type {
+  ContentItem,
+  ContentStage,
+  RecruitLead,
+  RecruitStage,
+  RecruitWorkSetting,
+} from "@/lib/owner-os/types";
 
 const CONTENT_STAGES: { value: ContentStage; label: string }[] = [
   { value: "idea", label: "Idea" },
@@ -22,12 +28,18 @@ const RECRUIT_STAGES: { value: RecruitStage; label: string }[] = [
   { value: "agreement", label: "Agreement" },
 ];
 
+type RosterEntry = { id: string; shortName: string };
 type Payload = {
   owner: string;
   isDemo: boolean;
   content: ContentItem[];
   recruits: RecruitLead[];
+  roster?: RosterEntry[];
 };
+
+function fmt(n: number | null | undefined): string {
+  return n == null ? "—" : n.toLocaleString();
+}
 
 export function PipelinesPanel() {
   const router = useRouter();
@@ -35,7 +47,11 @@ export function PipelinesPanel() {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [barberId, setBarberId] = useState("");
   const [name, setName] = useState("");
+  const [priceBand, setPriceBand] = useState("$45");
+  const [workSetting, setWorkSetting] = useState<RecruitWorkSetting>("garage");
+  const [publicHandle, setPublicHandle] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/owner/pipelines");
@@ -52,6 +68,20 @@ export function PipelinesPanel() {
     void load();
   }, [load]);
 
+  const rosterMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const b of data?.roster ?? []) m.set(b.id, b.shortName);
+    return m;
+  }, [data?.roster]);
+
+  const funnel = useMemo(() => {
+    const recruits = data?.recruits ?? [];
+    const contacted = recruits.filter((r) => r.stage !== "lead").length;
+    const replied = recruits.filter((r) => r.replied).length;
+    const closed = recruits.filter((r) => r.stage === "agreement").length;
+    return { total: recruits.length, contacted, replied, closed };
+  }, [data?.recruits]);
+
   async function patch(kind: "content" | "recruit", id: string, stage: string) {
     await fetch("/api/owner/pipelines", {
       method: "PATCH",
@@ -61,26 +91,53 @@ export function PipelinesPanel() {
     await load();
   }
 
+  async function patchRecruitFlags(id: string, replied: boolean) {
+    await fetch("/api/owner/pipelines", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "recruit", id, replied, note: replied ? "Marked replied" : "Cleared replied" }),
+    });
+    await load();
+  }
+
   async function create(kind: "content" | "recruit") {
     await fetch("/api/owner/pipelines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(kind === "content" ? { kind, title } : { kind, name }),
+      body: JSON.stringify(
+        kind === "content"
+          ? { kind, title, barberId: barberId || null }
+          : {
+              kind,
+              name,
+              priceBand,
+              workSetting,
+              publicHandle: publicHandle || null,
+            },
+      ),
     });
     setTitle("");
+    setBarberId("");
     setName("");
+    setPublicHandle("");
     await load();
   }
 
   if (error) return <p className="text-[17px] underline">{error}</p>;
   if (!data) return <p className="text-[17px] text-[var(--owner-muted)]">Loading pipelines…</p>;
 
+  const prospects = [...data.recruits].sort((a, b) => {
+    const rank = (r: RecruitLead) =>
+      r.stage === "lead" ? 0 : r.stage === "contacted" ? 1 : r.stage === "interview" ? 2 : 3;
+    return rank(a) - rank(b);
+  });
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-4xl font-bold tracking-tight">Pipelines</h1>
         <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
-          Content + recruiting · no auto-messages
+          Reels + recruiting · you send messages yourself
           {data.isDemo ? " · DEMO" : ""}
         </p>
       </div>
@@ -97,42 +154,71 @@ export function PipelinesPanel() {
                 : "text-[var(--owner-muted)]"
             }`}
           >
-            {id === "content" ? "Content" : "Recruitment"}
+            {id === "content" ? "Reels" : "Recruitment"}
           </button>
         ))}
       </div>
 
       {tab === "content" ? (
         <section className="space-y-3">
-          <div className="flex gap-2">
+          <p className="text-[15px] text-[var(--owner-muted)]">
+            Everyone&apos;s reels — views and comments are manual counts. Never invented.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="New idea title"
+              placeholder="Reel title"
               className="h-12 flex-1 rounded-2xl bg-white px-3 text-[17px]"
             />
+            <select
+              value={barberId}
+              onChange={(e) => setBarberId(e.target.value)}
+              className="h-12 rounded-2xl bg-white px-3 text-[17px] sm:w-40"
+            >
+              <option value="">Barber</option>
+              {(data.roster ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.shortName}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => void create("content")}
-              className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white"
+              className="flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white"
             >
               Add
             </button>
           </div>
           {data.content.length === 0 ? (
             <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
-              No content items yet.
+              No reels yet.
             </p>
           ) : (
             data.content.map((c) => (
               <article key={c.id} className="rounded-[28px] bg-white p-4">
-                <p className="text-lg font-semibold">{c.title}</p>
-                <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
-                  {c.source} · inquiries {c.inquiryCount ?? "—"} · bookings {c.bookingCount ?? "—"}
-                  {c.nextFollowUpAt
-                    ? ` · follow-up ${new Date(c.nextFollowUpAt).toLocaleDateString()}`
-                    : ""}
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-lg font-semibold">{c.title}</p>
+                    <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
+                      {c.barberId ? rosterMap.get(c.barberId) ?? c.barberId : "Shop"} ·{" "}
+                      {CONTENT_STAGES.find((s) => s.value === c.stage)?.label ?? c.stage}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-[var(--owner-soft)] px-3 py-3">
+                    <p className="text-[13px] text-[var(--owner-muted)]">Views</p>
+                    <p className="text-2xl font-bold text-[var(--owner-accent)]">{fmt(c.views)}</p>
+                  </div>
+                  <div className="rounded-2xl bg-[var(--owner-soft)] px-3 py-3">
+                    <p className="text-[13px] text-[var(--owner-muted)]">Comments</p>
+                    <p className="text-2xl font-bold text-[var(--owner-accent)]">
+                      {fmt(c.comments)}
+                    </p>
+                  </div>
+                </div>
                 <select
                   value={c.stage}
                   onChange={(e) => void patch("content", c.id, e.target.value)}
@@ -149,33 +235,117 @@ export function PipelinesPanel() {
           )}
         </section>
       ) : (
-        <section className="space-y-3">
-          <div className="flex gap-2">
+        <section className="space-y-4">
+          <div className="rounded-[28px] bg-[var(--owner-accent)] p-5 text-white">
+            <p className="text-[15px] text-white/80">Outreach math</p>
+            <p className="mt-2 text-[17px] leading-snug text-white/95">
+              Reach 10, close 0 — problem. Reach 20, close 1. Need ~100 to close 5. Garage / $40–$50
+              Booksy chairs are easier targets — still hit shop barbers too.
+            </p>
+            <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+              <div>
+                <p className="text-2xl font-bold">{funnel.total}</p>
+                <p className="text-[12px] text-white/80">Prospects</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{funnel.contacted}</p>
+                <p className="text-[12px] text-white/80">Reached</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{funnel.replied}</p>
+                <p className="text-[12px] text-white/80">Answered</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{funnel.closed}</p>
+                <p className="text-[12px] text-white/80">Closed</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-[28px] bg-white p-4">
+            <p className="text-[15px] font-semibold text-[var(--owner-muted-2)]">
+              Add a prospect (you text them — we only log)
+            </p>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Prospect name"
-              className="h-12 flex-1 rounded-2xl bg-white px-3 text-[17px]"
+              placeholder="Name / Booksy display"
+              className="h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={priceBand}
+                onChange={(e) => setPriceBand(e.target.value)}
+                className="h-12 rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
+              >
+                {["$40", "$45", "$50", "$55+", "unknown"].map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={workSetting}
+                onChange={(e) => setWorkSetting(e.target.value as RecruitWorkSetting)}
+                className="h-12 rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
+              >
+                <option value="garage">Garage</option>
+                <option value="mobile">Mobile</option>
+                <option value="shop">Shop</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </div>
+            <input
+              value={publicHandle}
+              onChange={(e) => setPublicHandle(e.target.value)}
+              placeholder="Public handle / area (optional)"
+              className="h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
             />
             <button
               type="button"
               onClick={() => void create("recruit")}
-              className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white"
+              className="flex h-14 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
             >
-              Add
+              Add to prospect list
             </button>
           </div>
-          {data.recruits.length === 0 ? (
+
+          {prospects.length === 0 ? (
             <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
-              No recruiting leads yet.
+              No prospects yet — add garage Booksy chairs for tomorrow&apos;s outreach.
             </p>
           ) : (
-            data.recruits.map((r) => (
+            prospects.map((r) => (
               <article key={r.id} className="rounded-[28px] bg-white p-4">
-                <p className="text-lg font-semibold">{r.name}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-lg font-semibold">{r.name}</p>
+                    <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
+                      {[r.workSetting, r.priceBand, r.publicHandle].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[13px] font-semibold ${
+                      r.replied
+                        ? "bg-[var(--owner-soft)] text-[var(--owner-accent)]"
+                        : "bg-[var(--owner-input)] text-[var(--owner-muted)]"
+                    }`}
+                  >
+                    {r.replied ? "Answered" : "No reply"}
+                  </span>
+                </div>
                 {r.notes ? (
-                  <p className="mt-1 text-[15px] text-[var(--owner-muted)]">{r.notes}</p>
+                  <p className="mt-2 text-[15px] text-[var(--owner-muted-2)]">{r.notes}</p>
                 ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void patchRecruitFlags(r.id, !r.replied)}
+                    className="flex h-12 items-center rounded-2xl bg-[var(--owner-soft)] px-4 text-[15px] font-semibold text-[var(--owner-accent)]"
+                  >
+                    {r.replied ? "Clear answered" : "Mark answered"}
+                  </button>
+                </div>
                 <select
                   value={r.stage}
                   onChange={(e) => void patch("recruit", r.id, e.target.value)}

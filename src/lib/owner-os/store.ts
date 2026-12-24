@@ -170,6 +170,7 @@ export type ParsedMetricRow = {
   noShows: number | null;
   availableSlots: number | null;
   contentPosted: number | null;
+  productsSold: number | null;
   approvedPhotos: number | null;
   firstTimeEligibleCohort: number | null;
   firstTimeReturnedInWindow: number | null;
@@ -231,7 +232,8 @@ export function parseMetricsCsv(csvText: string): {
         cancellations: parseNullableInt(get("cancellations")),
         noShows: parseNullableInt(get("no_shows")),
         availableSlots: parseNullableInt(get("available_slots")),
-        contentPosted: parseNullableInt(get("content_posted")),
+        contentPosted: parseNullableInt(get("content_posted") ?? get("videos_made")),
+        productsSold: parseNullableInt(get("products_sold")),
         approvedPhotos: parseNullableInt(get("approved_photos")),
         firstTimeEligibleCohort: parseNullableInt(get("first_time_eligible_cohort")),
         firstTimeReturnedInWindow: parseNullableInt(get("first_time_returned_in_window")),

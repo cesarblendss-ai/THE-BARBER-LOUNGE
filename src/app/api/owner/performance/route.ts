@@ -60,6 +60,6 @@ export async function GET(request: NextRequest) {
     roster: store.roster,
     byBarber,
     note:
-      "Rebook% = confirmed next before leaving / eligible completed. Offer% = offers / eligible completed. Actual retention uses matured first-time cohorts only — null means unavailable, not zero.",
+      "Owner scorecard: products sold, clients rebooked (confirmed next visits), videos made. Null = unknown, not zero. Rate math stays in import/tools for Dot — not the home layout.",
   });
 }

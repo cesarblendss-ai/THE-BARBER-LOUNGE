@@ -78,6 +78,7 @@ async function main() {
       noShows: 1,
       availableSlots: 8,
       contentPosted: 1,
+      productsSold: 2,
       approvedPhotos: null,
       firstTimeEligibleCohort: 4,
       firstTimeReturnedInWindow: 2,
