@@ -34,6 +34,9 @@ This folder is **read-write** for agents. It holds what's true *right now* — d
 | `EVERYTHING-PACK.md` | Full handoff — GitHub, Vercel, Twilio, Booksy IDs, scripts, env names, ChatGPT Site vs prod |
 | `CODEX-HANDOFF.md` | Short Codex paste block + full brief |
 | `owner-os.md` | Private Cesar/Alexis Owner OS — local preview, CSV import, no prod deploy |
+| `owner-os-monday-readiness.md` | Dec 28 dual-owner checklist + demo reset |
+| `owner-os-scalability.md` | Phase 7 multi-location architecture (docs only) |
+| `owner-os-import-dictionary.md` | Booksy aggregate CSV column meanings |
 
 ## Agent workflow
 

@@ -1,7 +1,7 @@
 # Owner OS — agentic private ops (Cesar / Alexis)
 
 **Last verified:** 2026-12-24 (America/Los_Angeles)  
-**Phased plan:** [`BUILD_PLAN.md`](../../BUILD_PLAN.md) — Phases 1–2 complete; 3 spend-gated; 4 needs Dot verify; **5 local durable schedules complete**; 6 in progress.
+**Phased plan:** [`BUILD_PLAN.md`](../../BUILD_PLAN.md) — Phases 1–2 + 5 complete; 3 spend-gated; 4 needs Dot verify; **6 DEMO dual-owner ready** (auth/deploy blocked); 7 docs done.
 
 Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone of another vendor). Not a second CRM.
 
@@ -49,7 +49,10 @@ npm run dev
 # http://localhost:3001/owner/login
 npm run test:owner-os
 npm run owner-os:worker   # one-shot schedule tick (demo store)
+npm run owner-os:reset-demo
 ```
+
+Monday checklist: [`owner-os-monday-readiness.md`](./owner-os-monday-readiness.md) · Scalability (docs): [`owner-os-scalability.md`](./owner-os-scalability.md)
 
 Routes: `/owner` · `/performance` · `/assistant` · `/pipelines` · `/inbox` · `/import` · `/settings`
 

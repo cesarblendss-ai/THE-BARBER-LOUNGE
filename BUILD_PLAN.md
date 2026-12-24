@@ -18,8 +18,8 @@ Do not rebuild working infrastructure. Public site / booking untouched. No clien
 | 3 | Adhere Intelligence | **STOPPED** — OpenAI spend approval | Real AI → authorized persistent action |
 | 4 | Business intelligence | **IMPLEMENTED** — gate needs Dot CSV verify | Verified import calc match |
 | 5 | Agentic automation | **COMPLETE** (local durable) — prod cron blocked | Scheduled workflow persists results |
-| 6 | Operational readiness | In progress | Both owners operate independently |
-| 7 | Future scalability | Docs only | Must not delay Mon readiness |
+| 6 | Operational readiness | **PARTIAL** — demo dual-owner ready; auth/deploy blocked | Both owners operate independently |
+| 7 | Future scalability | **COMPLETE** (docs only) | Must not delay Mon readiness |
 
 ---
 
@@ -101,14 +101,16 @@ Secure mobile for Cesar + Alexis; isolated demo; Mon ops. **No public deploy wit
 
 | ID | Task | Status |
 |----|------|--------|
-| 6.1 | Dual-owner permission smoke (Cesar vs Alexis) | planned |
-| 6.2 | Isolated demo workspace reset documented | planned |
+| 6.1 | Dual-owner permission smoke (Cesar vs Alexis) | **done** (tests) |
+| 6.2 | Isolated demo reset (`owner-os:reset-demo`) + Monday checklist | **done** |
 | 6.3 | Magic-link / real auth | **blocker** |
-| 6.4 | PWA install on owner phones | needs device |
+| 6.4 | PWA install on owner phones | needs device + HTTPS auth |
 | 6.5 | Prod deploy | **blocked — explicit approval required** |
 
+Gate: both owners operate independently — **passed in DEMO**; production gate blocked on auth + deploy approval.
+
 ## Phase 7 — Future scalability
-Docs only: multi-location, corp reporting, reusable SOPs.
+Docs only: multi-location, corp reporting, reusable SOPs — see `docs/team-memory/owner-os-scalability.md`. **done** (no engineering that delays Mon).
 
 ---
 

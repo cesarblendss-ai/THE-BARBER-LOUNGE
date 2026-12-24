@@ -21,6 +21,7 @@
     "test:booksy-handoff": "npx tsx scripts/test-booksy-handoff.ts",
     "test:owner-os": "npx tsx scripts/test-owner-os.ts",
     "owner-os:worker": "npx tsx scripts/owner-os-worker.ts",
+    "owner-os:reset-demo": "npx tsx scripts/reset-owner-os-demo.ts",
     "smoke:booksy-handoff": "npx tsx scripts/smoke-booksy-handoff.ts"
   },
   "dependencies": {

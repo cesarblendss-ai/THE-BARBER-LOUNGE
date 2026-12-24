@@ -393,6 +393,65 @@ Test Fade,$45,garage,test.fade,Antioch,garage cuts,
   assert.equal(importedAgain.duplicates, 1);
   console.log("  ✓ recruit research CSV + draft + dedupe");
 
+  // --- Phase 6: dual-owner independence (Cesar vs Alexis) ---
+  await resetDemoStore();
+  const dual = await readOwnerStore();
+  const cesarVisible = visibleTasksForOwner(dual, "cesar");
+  const alexisVisible = visibleTasksForOwner(dual, "alexis");
+  assert.ok(cesarVisible.some((t) => t.cesarPrivate), "Cesar sees private finance");
+  assert.ok(!alexisVisible.some((t) => t.cesarPrivate), "Alexis never sees cesarPrivate");
+  assert.ok(tasksForHome(cesarVisible, "cesar"));
+  assert.ok(tasksForHome(alexisVisible, "alexis"));
+
+  const financePrivate = cesarVisible.find((t) => t.cesarPrivate && t.status === "open");
+  assert.ok(financePrivate);
+  const alexisDenied = await updateTaskStatus({
+    taskId: financePrivate!.id,
+    owner: "alexis",
+    status: "done",
+    evidenceNotes: "should fail",
+  });
+  assert.equal(alexisDenied, null);
+
+  const cesarDone = await updateTaskStatus({
+    taskId: financePrivate!.id,
+    owner: "cesar",
+    status: "done",
+    evidenceNotes: "Cesar verified private finance note",
+  });
+  assert.equal(cesarDone?.status, "done");
+  const afterPrivate = await readOwnerStore();
+  assert.equal(afterPrivate.tasks.find((t) => t.id === financePrivate!.id)?.status, "done");
+  assert.ok(
+    !visibleTasksForOwner(afterPrivate, "alexis").some((t) => t.id === financePrivate!.id),
+  );
+
+  const cesarToken = createOwnerSessionToken("cesar");
+  const alexisToken = createOwnerSessionToken("alexis");
+  assert.equal(parseOwnerSessionToken(cesarToken), "cesar");
+  assert.equal(parseOwnerSessionToken(alexisToken), "alexis");
+  assert.notEqual(cesarToken, alexisToken);
+
+  const cesarTurn = await runAssistantTurn({
+    owner: "cesar",
+    message: "What should I do today?",
+  });
+  const alexisTurn2 = await runAssistantTurn({
+    owner: "alexis",
+    message: "What should I do today?",
+  });
+  assert.ok(cesarTurn.thread?.id);
+  assert.ok(alexisTurn2.thread?.id);
+  assert.notEqual(cesarTurn.thread.id, alexisTurn2.thread.id);
+  const threadsStore = await readOwnerStore();
+  assert.ok(threadsStore.threads.some((t) => t.id === cesarTurn.thread.id && t.ownerId === "cesar"));
+  assert.ok(threadsStore.threads.some((t) => t.id === alexisTurn2.thread.id && t.ownerId === "alexis"));
+  assert.ok(
+    !(JSON.stringify(alexisTurn2.reply) || "").toLowerCase().includes("christian"),
+    "Alexis assistant must not surface Christian rent",
+  );
+  console.log("  ✓ dual-owner independence + private finance + separate threads");
+
   console.log("\nAll Owner OS tests passed.");
 }
 
