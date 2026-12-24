@@ -105,23 +105,35 @@ export function TaskCard({ task, onUpdated }: Props) {
       </div>
 
       {task.status !== "done" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void patch("done")}
-            className="flex h-12 min-w-[7rem] items-center justify-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white hover:bg-[var(--owner-accent-hover)] disabled:opacity-40"
-          >
-            Done
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setShowBlock((v) => !v)}
-            className="flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-input)] px-4 text-[17px] font-semibold text-[var(--owner-text)]"
-          >
-            Block
-          </button>
+        <div className="mt-3 space-y-2">
+          <input
+            value={evidence}
+            onChange={(e) => setEvidence(e.target.value)}
+            placeholder={
+              task.evidenceRequired?.trim()
+                ? `Evidence required: ${task.evidenceRequired}`
+                : "Evidence notes required to mark Done"
+            }
+            className="h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy || !evidence.trim()}
+              onClick={() => void patch("done")}
+              className="flex h-12 min-w-[7rem] items-center justify-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white hover:bg-[var(--owner-accent-hover)] disabled:opacity-40"
+            >
+              Done
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setShowBlock((v) => !v)}
+              className="flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-input)] px-4 text-[17px] font-semibold text-[var(--owner-text)]"
+            >
+              Block
+            </button>
+          </div>
         </div>
       ) : null}
 

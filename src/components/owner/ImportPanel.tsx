@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import type { ImportBatch } from "@/lib/owner-os/types";
 import type { ParsedMetricRow } from "@/lib/owner-os/store";
 
-const SAMPLE = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
-2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,1,,,30
-2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,,,,30`;
+const SAMPLE = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,products_sold,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
+2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,3,1,,,30
+2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,1,,,,30`;
 
 export function ImportPanel() {
   const router = useRouter();
@@ -66,7 +66,6 @@ export function ImportPanel() {
         body: JSON.stringify({
           action: "confirm",
           batchId: preview.batch.id,
-          rows: preview.rows,
         }),
       });
       const data = (await res.json()) as { error?: string; batch?: ImportBatch };

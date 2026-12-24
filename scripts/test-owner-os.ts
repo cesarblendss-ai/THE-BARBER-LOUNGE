@@ -113,7 +113,9 @@ async function main() {
   assert.ok(tasksForHome(alexisTasks, "alexis").overdue.length >= 1);
   console.log("  ✓ overdue rules");
 
-  const openTask = alexisTasks.find((t) => t.status === "open" && !t.cesarPrivate);
+  const openTask = alexisTasks.find(
+    (t) => t.status === "open" && !t.cesarPrivate && t.assignee === "alexis" && t.recurrence === "weekly",
+  );
   assert.ok(openTask);
   let blockedThrew = false;
   try {
@@ -122,6 +124,15 @@ async function main() {
     blockedThrew = true;
   }
   assert.equal(blockedThrew, true);
+
+  let evidenceThrew = false;
+  try {
+    await updateTaskStatus({ taskId: openTask!.id, owner: "alexis", status: "done" });
+  } catch {
+    evidenceThrew = true;
+  }
+  assert.equal(evidenceThrew, true);
+  console.log("  ✓ done without evidence rejected");
 
   await updateTaskStatus({
     taskId: openTask!.id,
@@ -159,25 +170,66 @@ async function main() {
     taskId: privateTask!.id,
     owner: "alexis",
     status: "done",
+    evidenceNotes: "should not matter",
   });
   assert.equal(denied, null);
   console.log("  ✓ Alexis cannot complete Cesar-private");
+
+  const cesarOnly = cesarTasks.find(
+    (t) => !t.cesarPrivate && t.assignee === "cesar" && t.status === "open",
+  );
+  assert.ok(cesarOnly);
+  const assigneeDenied = await updateTaskStatus({
+    taskId: cesarOnly!.id,
+    owner: "alexis",
+    status: "done",
+    evidenceNotes: "photo",
+  });
+  assert.equal(assigneeDenied, null);
+  console.log("  ✓ Alexis cannot complete Cesar-assigned task");
+
+  const daily = alexisTasks.find(
+    (t) => t.recurrence === "daily" && t.status === "open" && t.assignee === "alexis",
+  );
+  assert.ok(daily);
+  const beforeCount = (await readOwnerStore()).tasks.length;
+  await updateTaskStatus({
+    taskId: daily!.id,
+    owner: "alexis",
+    status: "done",
+    evidenceNotes: "Floor checked",
+  });
+  const afterDaily = await readOwnerStore();
+  assert.ok(afterDaily.tasks.length > beforeCount);
+  assert.ok(
+    afterDaily.tasks.some(
+      (t) =>
+        t.status === "open" &&
+        t.recurrence === "daily" &&
+        t.title === daily!.title &&
+        t.id !== daily!.id,
+    ),
+  );
+  console.log("  ✓ daily recurrence spawns next occurrence");
 
   const samplePath = path.join(process.cwd(), "scripts/fixtures/owner-os-metrics-sample.csv");
   const csv = await fs.readFile(samplePath, "utf8");
   const parsed = parseMetricsCsv(csv);
   assert.ok(parsed.rows.length >= 5);
   assert.equal(parsed.rows.find((r) => r.barberId === "sebas")?.rebookingOffers, null);
+  assert.equal(parsed.rows.find((r) => r.barberId === "alexis")?.productsSold, 3);
+  assert.equal(parsed.rows.find((r) => r.barberId === "sunny")?.productsSold, 2);
+  assert.equal(parsed.rows.find((r) => r.barberId === "sebas")?.productsSold, 1);
 
   const preview = await previewImport(csv, "cesar", "sample.csv");
-  const batch1 = await confirmImport(preview.batch.id, preview.rows, "cesar");
+  const batch1 = await confirmImport(preview.batch.id, "cesar");
   assert.ok((batch1!.acceptedCount ?? 0) > 0);
   const preview2 = await previewImport(csv, "cesar", "sample-again.csv");
   assert.ok(preview2.duplicates.length > 0);
-  const batch2 = await confirmImport(preview2.batch.id, preview2.rows, "cesar");
+  const batch2 = await confirmImport(preview2.batch.id, "cesar");
   assert.equal(batch2?.acceptedCount, 0);
   assert.equal(metricsIdempotencyKey({ date: "2026-12-22", barberId: "alexis", source: "booksy_agg" }).length, 24);
-  console.log("  ✓ CSV import + duplicate detection");
+  console.log("  ✓ CSV import + duplicate detection + products_sold");
 
   // --- agentic: propose → approve → task created; stale version rejects ---
   const { proposeTask } = await import("../src/lib/owner-os/tools");

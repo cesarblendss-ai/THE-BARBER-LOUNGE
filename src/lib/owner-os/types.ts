@@ -40,6 +40,8 @@ export type OwnerTask = {
   templateKey?: string | null;
   blockedReason?: string | null;
   blockedNextAction?: string | null;
+  /** What proof is expected when marking done */
+  evidenceRequired?: string | null;
   evidenceNotes?: string | null;
   completedAt?: string | null;
   verifiedBy?: OwnerId | null;
@@ -106,6 +108,8 @@ export type ImportBatch = {
   confirmed: boolean;
   errors: string[];
   isDemo: boolean;
+  /** Server-held preview rows — confirm must use these, never client-supplied bodies */
+  previewRows?: unknown[] | null;
 };
 
 export type ContentStage =

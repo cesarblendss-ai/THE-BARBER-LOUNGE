@@ -1,6 +1,7 @@
 # Owner OS — agentic private ops (Cesar / Alexis)
 
-**Last verified:** 2026-12-24 (America/Los_Angeles)
+**Last verified:** 2026-12-24 (America/Los_Angeles)  
+**Phased plan:** [`BUILD_PLAN.md`](../../BUILD_PLAN.md) — Phase 1 Stability complete; Phases 2–7 queued.
 
 Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone of another vendor). Not a second CRM.
 

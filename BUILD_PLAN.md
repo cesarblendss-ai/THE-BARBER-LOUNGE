@@ -1,0 +1,78 @@
+# Barber Lounge Owner OS — BUILD PLAN
+
+**Checkpoint SHA:** `e3cca6d9bc181de6a7ee9ba4c93fe5018df96107`  
+**Working branch:** `cursor/owner-os-phased-c298` (from `cursor/owner-os-monday-c298`)  
+**Target readiness:** Monday, December 28, 2026 (America/Los_Angeles)  
+**Last updated:** 2026-12-24
+
+Do not rebuild working infrastructure. Public site / booking untouched. No client CRM. No client PII. No invented Booksy APIs. Christian rent = Cesar-private. No prod deploy without approval.
+
+---
+
+## Phase status
+
+| Phase | Name | Status | Gate |
+|-------|------|--------|------|
+| 1 | Stability | **COMPLETE** (2026-12-24) | Existing core workflows pass tests |
+| 2 | Interface | Planned | Mobile + desktop visual QA |
+| 3 | Adhere Intelligence | Planned | Real AI → authorized persistent action |
+| 4 | Business intelligence | Planned | Verified import calc match |
+| 5 | Agentic automation | Planned | Scheduled workflow persists results |
+| 6 | Operational readiness | Planned | Both owners operate independently |
+| 7 | Future scalability | Docs only | Must not delay Mon readiness |
+
+---
+
+## Phase 1 — Stability
+
+### Tasks
+
+| ID | Task | Deps | Status |
+|----|------|------|--------|
+| 1.1 | Evidence required on task Done | — | **done** |
+| 1.2 | Atomic store writes + in-process write queue | — | **done** |
+| 1.3 | Import CSRF + confirm integrity (no client-trusted rows) | — | **done** |
+| 1.4 | Recurrence spawn on complete (daily/weekly/sunday) | 1.1 | **done** |
+| 1.5 | Shared demo-mode helper (auth ↔ store) | — | **done** |
+| 1.6 | Assignee boundary on task PATCH | — | **done** |
+| 1.7 | Import samples include `products_sold` | — | **done** |
+| 1.8 | Expand `test-owner-os` for 1.1–1.6 | 1.1–1.6 | **done** |
+
+### Blockers
+- Magic-link real auth → Phase 6 (documented; demo only for now)
+- Durable external scheduler → Phase 5
+- Twilio auto-send → future (KYC)
+
+### Acceptance tests
+```bash
+OWNER_OS_USE_DEMO=1 OWNER_OS_SIGNING_SECRET=test-signing-secret npm run test:owner-os
+```
+Must cover: evidence gate, assignee deny, import CSRF/integrity, recurrence spawn, products_sold null≠0, existing suite green.
+
+---
+
+## Phase 2 — Interface
+Mud shell polish, compact performance, owner views, inbox, PWA. Gate: visual QA 390/768/1440.
+
+## Phase 3 — Adhere Intelligence
+Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key creates persistent approved action. **Stop if spend not approved.**
+
+## Phase 4 — Business intelligence
+Verified Booksy aggregate imports, profiles, coaching. Null≠0; rebook ≠ retention.
+
+## Phase 5 — Agentic automation
+Durable schedules, retries, approval queues. Gate: one scheduled run persists.
+
+## Phase 6 — Operational readiness
+Secure mobile for Cesar + Alexis; isolated demo; Mon ops. **No public deploy without approval.**
+
+## Phase 7 — Future scalability
+Docs only: multi-location, corp reporting, reusable SOPs.
+
+---
+
+## Parallelism rules
+- Independent engineering OK in parallel **only when file sets do not overlap**.
+- Single writer per file/module per turn.
+- Commit per completed phase.
+- Never mark simulated/disconnected as complete.

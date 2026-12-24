@@ -462,6 +462,7 @@ function buildTemplateTasks(opts: { demo: boolean }): OwnerTask[] {
       templateKey,
       blockedReason: null,
       blockedNextAction: null,
+      evidenceRequired: "Photo or short note",
       evidenceNotes: null,
       completedAt: null,
       verifiedBy: null,

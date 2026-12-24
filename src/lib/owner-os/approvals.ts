@@ -84,6 +84,8 @@ async function executeApprovedProposal(
       status: "open",
       dueAt: (proposal.payload.dueAt as string | null) ?? null,
       recurrence: "once",
+      evidenceRequired:
+        (proposal.payload.evidenceRequired as string | null | undefined) ?? "Completion notes",
       evidenceNotes: null,
       history: [
         {

@@ -13,6 +13,14 @@ export function migrateOwnerStore(store: OwnerOsStore): OwnerOsStore {
       ...m,
       productsSold: m.productsSold ?? null,
     })),
+    tasks: (store.tasks ?? []).map((t) => ({
+      ...t,
+      evidenceRequired: t.evidenceRequired ?? null,
+    })),
+    importBatches: (store.importBatches ?? []).map((b) => ({
+      ...b,
+      previewRows: b.previewRows ?? null,
+    })),
     content: (store.content ?? []).map((c) => ({
       ...c,
       barberId: c.barberId ?? null,
