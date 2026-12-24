@@ -109,6 +109,18 @@ export function SettingsPanel() {
           <code>OWNER_OS_OPENAI_MODEL</code>. Without a key, assistant stays simulated.
         </p>
       </section>
+
+      <section className="rounded-[28px] bg-white p-5 space-y-2">
+        <h2 className="text-xl font-bold">Install on phone (PWA)</h2>
+        <p className="text-[17px] text-[var(--owner-muted)]">
+          Open Owner OS in Safari (iPhone) or Chrome (Android) → Share / menu →{" "}
+          <strong>Add to Home Screen</strong>. Opens standalone. Owner routes and chats are{" "}
+          <strong>not</strong> cached offline — network required for writes.
+        </p>
+        <p className="text-[15px] text-[var(--owner-muted)]">
+          Use HTTPS on a real device when auth is ready. Demo stays on localhost / preview only.
+        </p>
+      </section>
     </div>
   );
 }

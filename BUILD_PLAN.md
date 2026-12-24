@@ -14,7 +14,7 @@ Do not rebuild working infrastructure. Public site / booking untouched. No clien
 | Phase | Name | Status | Gate |
 |-------|------|--------|------|
 | 1 | Stability | **COMPLETE** (2026-12-24) | Existing core workflows pass tests |
-| 2 | Interface | Planned | Mobile + desktop visual QA |
+| 2 | Interface | **COMPLETE** (2026-12-24) | Mobile + desktop visual QA |
 | 3 | Adhere Intelligence | Planned | Real AI → authorized persistent action |
 | 4 | Business intelligence | Planned | Verified import calc match |
 | 5 | Agentic automation | Planned | Scheduled workflow persists results |
@@ -52,7 +52,16 @@ Must cover: evidence gate, assignee deny, import CSRF/integrity, recurrence spaw
 ---
 
 ## Phase 2 — Interface
-Mud shell polish, compact performance, owner views, inbox, PWA. Gate: visual QA 390/768/1440.
+
+| ID | Task | Status |
+|----|------|--------|
+| 2.1 | Compact performance + prior-week deltas + owner focus copy | **done** |
+| 2.2 | Shell: inbox badge, aria-current, role hint, mobile More | **done** |
+| 2.3 | Inbox activity queue + snooze + unread styling | **done** |
+| 2.4 | Settings PWA install help | **done** |
+| 2.5 | Visual QA 390 / 768 / 1440 screenshots | **done** |
+
+Gate: visual QA 390/768/1440 — passed (artifacts under `/opt/cursor/artifacts/owner-os-p2-*`).
 
 ## Phase 3 — Adhere Intelligence
 Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key creates persistent approved action. **Stop if spend not approved.**
