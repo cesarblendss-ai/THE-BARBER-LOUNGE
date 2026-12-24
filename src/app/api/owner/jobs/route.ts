@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getOwnerFromRequest, unauthorizedOwnerResponse } from "@/lib/owner-os/auth";
 import { assertSameOrigin } from "@/lib/owner-os/csrf";
-import { runDailyReviewNow } from "@/lib/owner-os/jobs";
+import {
+  runDailyReviewNow,
+  runOverdueScan,
+  runWeeklyPerformance,
+  tickDueSchedules,
+} from "@/lib/owner-os/jobs";
 import { readOwnerStore } from "@/lib/owner-os/store";
 
 export const runtime = "nodejs";
@@ -13,12 +18,13 @@ export async function GET(request: NextRequest) {
   const store = await readOwnerStore();
   const runs = store.agentRuns
     .filter((r) => r.ownerScope === owner || r.ownerScope === "shared")
-    .slice(0, 20);
+    .slice(0, 40);
   return NextResponse.json({
     owner,
     runs,
+    schedules: store.schedules ?? [],
     schedulerNote:
-      "Durable Vercel/cron scheduler is a documented blocker. Use Run now for local/manual reviews.",
+      "Local durable schedules persist in the owner store. Tick via Settings or `npm run owner-os:worker`. Production Vercel cron is a documented deploy blocker — not claimed live.",
   });
 }
 
@@ -35,10 +41,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  if (body.job !== "daily_review") {
-    return NextResponse.json({ error: "Supported job: daily_review" }, { status: 400 });
+  const job = body.job;
+  if (job === "daily_review") {
+    const run = await runDailyReviewNow(owner);
+    return NextResponse.json({ run });
+  }
+  if (job === "overdue_scan") {
+    const run = await runOverdueScan(owner, { trigger: "manual" });
+    return NextResponse.json({ run });
+  }
+  if (job === "weekly_performance") {
+    const run = await runWeeklyPerformance(owner, { trigger: "manual" });
+    return NextResponse.json({ run });
+  }
+  if (job === "tick_schedules") {
+    const result = await tickDueSchedules(owner);
+    return NextResponse.json(result);
   }
 
-  const run = await runDailyReviewNow(owner);
-  return NextResponse.json({ run });
+  return NextResponse.json(
+    {
+      error:
+        "Supported jobs: daily_review | overdue_scan | weekly_performance | tick_schedules",
+    },
+    { status: 400 },
+  );
 }

@@ -17,8 +17,8 @@ Do not rebuild working infrastructure. Public site / booking untouched. No clien
 | 2 | Interface | **COMPLETE** (2026-12-24) | Mobile + desktop visual QA |
 | 3 | Adhere Intelligence | **STOPPED** — OpenAI spend approval | Real AI → authorized persistent action |
 | 4 | Business intelligence | **IMPLEMENTED** — gate needs Dot CSV verify | Verified import calc match |
-| 5 | Agentic automation | Planned | Scheduled workflow persists results |
-| 6 | Operational readiness | Planned | Both owners operate independently |
+| 5 | Agentic automation | **COMPLETE** (local durable) — prod cron blocked | Scheduled workflow persists results |
+| 6 | Operational readiness | In progress | Both owners operate independently |
 | 7 | Future scalability | Docs only | Must not delay Mon readiness |
 
 ---
@@ -81,10 +81,31 @@ Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key cre
 Null≠0; rebook ≠ retention covered by unit tests. Live Booksy API not claimed — manual/Dot CSV only.
 
 ## Phase 5 — Agentic automation
-Durable schedules, retries, approval queues. Gate: one scheduled run persists.
+
+| ID | Task | Status |
+|----|------|--------|
+| 5.1 | Persistent `schedules[]` on store + migrate seed | **done** |
+| 5.2 | Daily review / overdue scan / weekly performance jobs | **done** |
+| 5.3 | Idempotency keys + duplicate prevention | **done** |
+| 5.4 | Execution logs on `agentRuns` + failure on schedule | **done** |
+| 5.5 | `tickDueSchedules` + `npm run owner-os:worker` | **done** |
+| 5.6 | Settings UI: schedules list + tick / run-now | **done** |
+| 5.7 | Tests: tick persists, second tick no-dup, weekly/overdue | **done** |
+| 5.8 | Production Vercel cron / queue | **blocker** (needs deploy approval) |
+
+Gate (local): scheduled tick executes and persists — **passed** (`test:owner-os`).  
+Not claimed: hosted cron on Vercel production.
 
 ## Phase 6 — Operational readiness
 Secure mobile for Cesar + Alexis; isolated demo; Mon ops. **No public deploy without approval.**
+
+| ID | Task | Status |
+|----|------|--------|
+| 6.1 | Dual-owner permission smoke (Cesar vs Alexis) | planned |
+| 6.2 | Isolated demo workspace reset documented | planned |
+| 6.3 | Magic-link / real auth | **blocker** |
+| 6.4 | PWA install on owner phones | needs device |
+| 6.5 | Prod deploy | **blocked — explicit approval required** |
 
 ## Phase 7 — Future scalability
 Docs only: multi-location, corp reporting, reusable SOPs.

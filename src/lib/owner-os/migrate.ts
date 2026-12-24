@@ -1,3 +1,4 @@
+import { defaultSchedules } from "@/lib/owner-os/schedules";
 import type { OwnerOsStore } from "@/lib/owner-os/types";
 
 /** Additive migration for stores created before agentic / ops-metric fields. */
@@ -9,6 +10,7 @@ export function migrateOwnerStore(store: OwnerOsStore): OwnerOsStore {
     agentRuns: store.agentRuns ?? [],
     threads: store.threads ?? [],
     playbook: store.playbook ?? [],
+    schedules: store.schedules?.length ? store.schedules : defaultSchedules(),
     metrics: (store.metrics ?? []).map((m) => ({
       ...m,
       productsSold: m.productsSold ?? null,

@@ -305,6 +305,46 @@ async function main() {
   assert.equal(run.state, "succeeded");
   console.log("  ✓ run-now daily review");
 
+  // --- Phase 5: durable schedules, idempotency, persisted tick results ---
+  const { tickDueSchedules, runOverdueScan, runWeeklyPerformance } = await import(
+    "../src/lib/owner-os/jobs"
+  );
+  const beforeTick = await readOwnerStore();
+  assert.ok((beforeTick.schedules?.length ?? 0) >= 3, "schedules seeded on migrate");
+  // Force due
+  beforeTick.schedules = beforeTick.schedules.map((s) => ({
+    ...s,
+    enabled: true,
+    paused: false,
+    nextRunAt: new Date(Date.now() - 60_000).toISOString(),
+  }));
+  await writeOwnerStore(beforeTick);
+
+  const tick1 = await tickDueSchedules("alexis");
+  assert.ok(tick1.ran.length >= 1, "tick should execute due schedules");
+  assert.ok(tick1.ran.every((r) => r.state === "succeeded" || r.state === "failed"));
+  const afterTick1 = await readOwnerStore();
+  for (const r of tick1.ran) {
+    assert.ok(afterTick1.agentRuns.some((x) => x.id === r.id), "run persisted");
+    assert.ok(r.idempotencyKey, "idempotency key set");
+  }
+  const tick2 = await tickDueSchedules("alexis");
+  assert.equal(tick2.ran.length, 0, "second tick same day should not re-fire advanced schedules");
+  // Direct overdue/weekly still idempotent per day+schedule
+  const overdueA = await runOverdueScan("alexis", {
+    trigger: "manual",
+    scheduleId: "test_manual_overdue",
+  });
+  const overdueB = await runOverdueScan("alexis", {
+    trigger: "manual",
+    scheduleId: "test_manual_overdue",
+  });
+  assert.equal(overdueA.id, overdueB.id, "duplicate overdue scan returns same succeeded run");
+  const weekly = await runWeeklyPerformance("alexis", { trigger: "manual" });
+  assert.equal(weekly.state, "succeeded");
+  assert.ok(weekly.outputSummary?.includes("Weekly performance"));
+  console.log("  ✓ schedule tick + idempotency + weekly/overdue persistence");
+
   const turn = await runAssistantTurn({
     owner: "alexis",
     message: "What should I do today?",

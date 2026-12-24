@@ -3,6 +3,18 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+type ScheduleRow = {
+  id: string;
+  kind: string;
+  label: string;
+  cadenceLabel: string;
+  enabled: boolean;
+  paused?: boolean;
+  nextRunAt?: string | null;
+  lastRunAt?: string | null;
+  lastError?: string | null;
+};
+
 export function SettingsPanel() {
   const router = useRouter();
   const [meta, setMeta] = useState<{
@@ -13,41 +25,65 @@ export function SettingsPanel() {
   } | null>(null);
   const [jobMsg, setJobMsg] = useState<string | null>(null);
   const [runs, setRuns] = useState<
-    Array<{ id: string; agent: string; state: string; outputSummary?: string | null }>
+    Array<{
+      id: string;
+      agent: string;
+      state: string;
+      trigger?: string;
+      outputSummary?: string | null;
+      error?: string | null;
+    }>
   >([]);
+  const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function refreshJobs() {
+    const res = await fetch("/api/owner/jobs");
+    if (res.status === 401) {
+      router.replace("/owner/login");
+      return;
+    }
+    const data = (await res.json()) as {
+      runs?: typeof runs;
+      schedules?: ScheduleRow[];
+      schedulerNote?: string;
+    };
+    setRuns(data.runs ?? []);
+    setSchedules(data.schedules ?? []);
+    setNote(data.schedulerNote ?? null);
+  }
 
   useEffect(() => {
     void fetch("/api/owner/auth")
       .then((r) => r.json())
       .then(setMeta)
       .catch(() => undefined);
-    void fetch("/api/owner/jobs")
-      .then(async (r) => {
-        if (r.status === 401) router.replace("/owner/login");
-        const data = (await r.json()) as { runs?: typeof runs };
-        setRuns(data.runs ?? []);
-      })
-      .catch(() => undefined);
+    void refreshJobs().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only refresh
   }, [router]);
 
-  async function runDaily() {
+  async function postJob(job: string) {
     setJobMsg(null);
     const res = await fetch("/api/owner/jobs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ job: "daily_review" }),
+      body: JSON.stringify({ job }),
     });
     const data = (await res.json()) as {
       error?: string;
-      run?: { outputSummary?: string; state?: string };
+      run?: { outputSummary?: string; state?: string; error?: string };
+      ran?: Array<{ outputSummary?: string; state?: string }>;
     };
     if (!res.ok) {
       setJobMsg(data.error ?? "Failed");
       return;
     }
-    setJobMsg(data.run?.outputSummary ?? data.run?.state ?? "Done");
-    const jobs = await fetch("/api/owner/jobs").then((r) => r.json());
-    setRuns(jobs.runs ?? []);
+    if (data.ran) {
+      setJobMsg(`Tick: ${data.ran.length} run(s) · ${data.ran.map((r) => r.state).join(", ")}`);
+    } else {
+      setJobMsg(data.run?.outputSummary ?? data.run?.state ?? data.run?.error ?? "Done");
+    }
+    await refreshJobs();
   }
 
   return (
@@ -74,21 +110,59 @@ export function SettingsPanel() {
       <section className="rounded-[28px] bg-white p-5 space-y-3">
         <h2 className="text-xl font-bold">Agents & schedules</h2>
         <p className="text-[17px] text-[var(--owner-muted)]">
-          Durable cron/queue is a blocker until configured on deploy. Local: Run now.
+          {note ??
+            "Local durable schedules persist in the store. Production Vercel cron is a deploy blocker."}
         </p>
-        <button
-          type="button"
-          onClick={() => void runDaily()}
-          className="flex h-14 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
-        >
-          Run daily review now
-        </button>
+        <ul className="space-y-2 text-[15px]">
+          {schedules.map((s) => (
+            <li key={s.id} className="rounded-2xl bg-[var(--owner-bg)] px-3 py-2">
+              <div className="font-semibold">{s.label}</div>
+              <div className="text-[var(--owner-muted)]">{s.cadenceLabel}</div>
+              <div className="text-[var(--owner-muted-2)]">
+                {s.enabled && !s.paused ? "enabled" : "paused"} · next{" "}
+                {s.nextRunAt ? new Date(s.nextRunAt).toLocaleString() : "—"}
+                {s.lastError ? ` · last error: ${s.lastError}` : ""}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => void postJob("tick_schedules")}
+            className="flex h-14 items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
+          >
+            Tick due schedules
+          </button>
+          <button
+            type="button"
+            onClick={() => void postJob("daily_review")}
+            className="flex h-14 items-center justify-center rounded-2xl bg-black text-[17px] font-semibold text-white"
+          >
+            Run daily review now
+          </button>
+          <button
+            type="button"
+            onClick={() => void postJob("overdue_scan")}
+            className="flex h-14 items-center justify-center rounded-2xl border border-black/10 text-[17px] font-semibold"
+          >
+            Run overdue scan
+          </button>
+          <button
+            type="button"
+            onClick={() => void postJob("weekly_performance")}
+            className="flex h-14 items-center justify-center rounded-2xl border border-black/10 text-[17px] font-semibold"
+          >
+            Run weekly performance
+          </button>
+        </div>
         {jobMsg ? <p className="text-[15px] text-[var(--owner-accent)]">{jobMsg}</p> : null}
         <ul className="space-y-2 text-[15px] text-[var(--owner-muted)]">
-          {runs.slice(0, 5).map((r) => (
+          {runs.slice(0, 8).map((r) => (
             <li key={r.id}>
-              {r.agent} · {r.state}
+              {r.agent} · {r.trigger ?? "?"} · {r.state}
               {r.outputSummary ? ` — ${r.outputSummary}` : ""}
+              {r.error ? ` — ERR ${r.error}` : ""}
             </li>
           ))}
         </ul>

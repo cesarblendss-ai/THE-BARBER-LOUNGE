@@ -117,6 +117,7 @@ export function createEmptyOwnerStore(): OwnerOsStore {
         visibility: "shared",
       },
     ],
+    schedules: [], // migrateOwnerStore seeds defaultSchedules on read
     updatedAt: new Date().toISOString(),
   };
 }

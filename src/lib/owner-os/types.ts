@@ -287,9 +287,32 @@ export type AgentRun = {
   inputSummary: string;
   outputSummary?: string | null;
   error?: string | null;
+  attempts?: number;
+  idempotencyKey?: string | null;
+  scheduleId?: string | null;
   toolEvents: Array<{ at: string; tool: string; ok: boolean; detail: string }>;
   proposalIds: string[];
   simulated: boolean;
+};
+
+export type ScheduleJobKind = "daily_review" | "overdue_scan" | "weekly_performance";
+
+/** Persistent schedule definitions — executed by worker tick / run-now, not browser setInterval. */
+export type OwnerSchedule = {
+  id: string;
+  kind: ScheduleJobKind;
+  label: string;
+  /** Cron-like human label in America/Los_Angeles */
+  cadenceLabel: string;
+  ownerScope: OwnerId | "shared";
+  enabled: boolean;
+  /** ISO next eligible run (LA intent; stored as UTC ISO) */
+  nextRunAt: string | null;
+  lastRunAt?: string | null;
+  lastRunId?: string | null;
+  lastError?: string | null;
+  /** Pause without deleting */
+  paused?: boolean;
 };
 
 export type AssistantMessage = {
@@ -344,5 +367,6 @@ export type OwnerOsStore = {
   agentRuns: AgentRun[];
   threads: AssistantThread[];
   playbook: PlaybookEntry[];
+  schedules: OwnerSchedule[];
   updatedAt: string;
 };
