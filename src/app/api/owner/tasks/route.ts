@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getOwnerFromRequest, unauthorizedOwnerResponse } from "@/lib/owner-os/auth";
+import { assertSameOrigin } from "@/lib/owner-os/csrf";
 import { readOwnerStore, updateTaskStatus, visibleTasksForOwner } from "@/lib/owner-os/store";
 import { tasksForHome } from "@/lib/owner-os/today";
 import type { TaskStatus } from "@/lib/owner-os/types";
@@ -26,6 +27,8 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const owner = getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
+  const csrf = assertSameOrigin(request);
+  if (csrf) return NextResponse.json({ error: csrf }, { status: 403 });
 
   let body: {
     taskId?: string;

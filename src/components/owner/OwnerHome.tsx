@@ -107,12 +107,35 @@ export function OwnerHome() {
             ? "1 pending or overdue responsibility"
             : `${pendingCount} pending or overdue responsibilities`}
         </p>
-        <Link
-          href="/owner/performance"
-          className="mt-5 flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-accent-deep)] text-[17px] font-semibold text-white"
-        >
-          Open performance
-        </Link>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <Link
+            href="/owner/assistant?q=What%20should%20I%20do%20today%3F"
+            className="flex h-14 items-center justify-center rounded-2xl bg-[var(--owner-accent-deep)] text-[17px] font-semibold text-white"
+          >
+            Ask AI what next
+          </Link>
+          <Link
+            href="/owner/performance"
+            className="flex h-14 items-center justify-center rounded-2xl bg-white/15 text-[17px] font-semibold text-white"
+          >
+            Open scorecard
+          </Link>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-bold">Top 3 next actions</h2>
+        <div className="space-y-3">
+          {[...data.home.overdue, ...data.home.today].slice(0, 3).length === 0 ? (
+            <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
+              Nothing queued — ask AI or open Pipelines.
+            </p>
+          ) : (
+            [...data.home.overdue, ...data.home.today].slice(0, 3).map((t) => (
+              <TaskCard key={`top-${t.id}`} task={t} onUpdated={() => void load()} />
+            ))
+          )}
+        </div>
       </section>
 
       <Checklist

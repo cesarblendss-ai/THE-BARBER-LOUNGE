@@ -185,6 +185,124 @@ export type CoachingNote = {
   updatedAt: string;
 };
 
+export type ProposedActionKind =
+  | "create_task"
+  | "coaching_plan"
+  | "content_brief"
+  | "recruitment_draft"
+  | "weekly_review"
+  | "schedule_job";
+
+export type ProposedActionState =
+  | "proposed"
+  | "approved"
+  | "rejected"
+  | "executed"
+  | "failed"
+  | "expired";
+
+export type ProposedAction = {
+  id: string;
+  kind: ProposedActionKind;
+  title: string;
+  summary: string;
+  /** Immutable validated payload — revalidated at execution */
+  payload: Record<string, unknown>;
+  payloadVersion: number;
+  proposedBy: OwnerId | "system";
+  proposedAt: string;
+  expiresAt: string;
+  state: ProposedActionState;
+  decidedBy?: OwnerId | null;
+  decidedAt?: string | null;
+  executedAt?: string | null;
+  executionResult?: string | null;
+  idempotencyKey: string;
+  /** Never show Cesar-private proposals to Alexis */
+  cesarPrivate?: boolean;
+  sourceThreadId?: string | null;
+  sourceRunId?: string | null;
+};
+
+export type NotificationKind =
+  | "approval"
+  | "overdue"
+  | "import_error"
+  | "missing_data"
+  | "agent_result"
+  | "decision";
+
+export type OwnerNotification = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  ownerId: OwnerId | "shared";
+  href?: string | null;
+  relatedId?: string | null;
+  createdAt: string;
+  readAt?: string | null;
+  snoozedUntil?: string | null;
+  cesarPrivate?: boolean;
+};
+
+export type AgentRunState =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "succeeded"
+  | "failed";
+
+export type AgentRun = {
+  id: string;
+  agent: "operations" | "performance" | "executive_review" | "assistant" | "growth" | "recruiting";
+  trigger: "manual" | "schedule" | "import" | "chat";
+  state: AgentRunState;
+  ownerScope: OwnerId | "shared";
+  startedAt: string;
+  finishedAt?: string | null;
+  inputSummary: string;
+  outputSummary?: string | null;
+  error?: string | null;
+  toolEvents: Array<{ at: string; tool: string; ok: boolean; detail: string }>;
+  proposalIds: string[];
+  simulated: boolean;
+};
+
+export type AssistantMessage = {
+  id: string;
+  role: "user" | "assistant" | "system" | "tool";
+  content: string;
+  at: string;
+  toolName?: string | null;
+  toolResultId?: string | null;
+  proposalIds?: string[];
+  citations?: Array<{ label: string; id: string }>;
+  simulated?: boolean;
+};
+
+export type AssistantThread = {
+  id: string;
+  ownerId: OwnerId;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: AssistantMessage[];
+  cesarPrivate?: boolean;
+};
+
+export type PlaybookEntry = {
+  id: string;
+  title: string;
+  body: string;
+  tags: string[];
+  approvedBy: OwnerId;
+  approvedAt: string;
+  version: number;
+  /** Shared ops facts only — never Christian rent / Cesar-private */
+  visibility: "shared" | "cesar";
+};
+
 export type OwnerOsStore = {
   version: 1;
   isDemo: boolean;
@@ -197,5 +315,11 @@ export type OwnerOsStore = {
   financeAggregates: FinanceAggregate[];
   accountabilityMisses: AccountabilityMiss[];
   coachingNotes: CoachingNote[];
+  /** Agentic extensions (additive; older stores migrate on read) */
+  proposals: ProposedAction[];
+  notifications: OwnerNotification[];
+  agentRuns: AgentRun[];
+  threads: AssistantThread[];
+  playbook: PlaybookEntry[];
   updatedAt: string;
 };

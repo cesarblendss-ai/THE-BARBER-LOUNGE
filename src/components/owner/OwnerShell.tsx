@@ -7,12 +7,17 @@ import { useState } from "react";
 import type { OwnerId } from "@/lib/owner-os/types";
 
 const PRIMARY = [
-  { href: "/owner", label: "Today" },
-  { href: "/owner/performance", label: "Performance" },
-  { href: "/owner/pipelines", label: "Pipelines" },
+  { href: "/owner", label: "Today", icon: "⌂" },
+  { href: "/owner/performance", label: "Performance", icon: "◎" },
+  { href: "/owner/assistant", label: "AI", icon: "✦" },
+  { href: "/owner/pipelines", label: "Pipelines", icon: "☰" },
 ] as const;
 
-const MORE = [{ href: "/owner/import", label: "Import" }] as const;
+const MORE = [
+  { href: "/owner/inbox", label: "Inbox" },
+  { href: "/owner/import", label: "Import" },
+  { href: "/owner/settings", label: "Settings" },
+] as const;
 
 function isActive(pathname: string, href: string) {
   return href === "/owner" ? pathname === "/owner" : pathname.startsWith(href);
@@ -41,6 +46,11 @@ export function OwnerShell({
 
   return (
     <div className="owner-os-root min-h-screen">
+      {isDemo ? (
+        <div className="bg-[var(--owner-accent)] px-4 py-2 text-center text-[13px] font-semibold text-white">
+          DEMO — synthetic / sample data · not production
+        </div>
+      ) : null}
       <div className="mx-auto flex min-h-screen max-w-6xl">
         <aside className="hidden w-60 shrink-0 px-4 py-8 md:block">
           <p className="text-[15px] text-[var(--owner-accent)]">The Barber Lounge</p>
@@ -120,7 +130,7 @@ export function OwnerShell({
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--owner-border)] bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           {PRIMARY.map((item) => {
             const active = isActive(pathname, item.href);
             return (
@@ -132,7 +142,7 @@ export function OwnerShell({
                 }`}
               >
                 <span className="text-lg leading-none" aria-hidden>
-                  {item.label === "Today" ? "⌂" : item.label === "Performance" ? "◎" : "☰"}
+                  {item.icon}
                 </span>
                 {item.label}
               </Link>

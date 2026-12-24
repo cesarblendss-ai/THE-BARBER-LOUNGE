@@ -91,6 +91,32 @@ export function createEmptyOwnerStore(): OwnerOsStore {
     financeAggregates: [],
     accountabilityMisses: [],
     coachingNotes: [],
+    proposals: [],
+    notifications: [],
+    agentRuns: [],
+    threads: [],
+    playbook: [
+      {
+        id: "pb_shared_ops",
+        title: "Shared ops standards",
+        body: "Named opener and backup daily. Five clean hot towels when available. Rebooking offered before cape off. Family checkout verified. No blanket employee-style controls over independent barbers.",
+        tags: ["ops", "floor", "rebook"],
+        approvedBy: "alexis",
+        approvedAt: new Date().toISOString(),
+        version: 1,
+        visibility: "shared",
+      },
+      {
+        id: "pb_growth",
+        title: "Growth content rules",
+        body: "Use approved footage/consent only. Track Instagram, Google, referral, unknown. Never invent social metrics or publish automatically.",
+        tags: ["content", "growth"],
+        approvedBy: "cesar",
+        approvedAt: new Date().toISOString(),
+        version: 1,
+        visibility: "shared",
+      },
+    ],
     updatedAt: new Date().toISOString(),
   };
 }

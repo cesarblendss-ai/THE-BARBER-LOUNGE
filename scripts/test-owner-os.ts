@@ -178,6 +178,78 @@ async function main() {
   assert.equal(metricsIdempotencyKey({ date: "2026-12-22", barberId: "alexis", source: "booksy_agg" }).length, 24);
   console.log("  ✓ CSV import + duplicate detection");
 
+  // --- agentic: propose → approve → task created; stale version rejects ---
+  const { proposeTask } = await import("../src/lib/owner-os/tools");
+  const { decideProposal } = await import("../src/lib/owner-os/approvals");
+  const { runDailyReviewNow } = await import("../src/lib/owner-os/jobs");
+  const { runAssistantTurn } = await import("../src/lib/owner-os/assistant");
+
+  const proposed = await proposeTask("alexis", {
+    title: "Verify bathroom trash and fridge",
+    assignedOwner: "alexis",
+    dueAt: new Date().toISOString(),
+    evidenceRequired: "Photo or note",
+  });
+  assert.equal(proposed.ok, true);
+  assert.ok(proposed.proposalId);
+
+  let staleFailed = false;
+  try {
+    await decideProposal({
+      proposalId: proposed.proposalId!,
+      owner: "alexis",
+      decision: "approved",
+      expectedVersion: 999,
+    });
+  } catch {
+    staleFailed = true;
+  }
+  assert.equal(staleFailed, true);
+
+  const decided = await decideProposal({
+    proposalId: proposed.proposalId!,
+    owner: "alexis",
+    decision: "approved",
+    expectedVersion: 1,
+  });
+  assert.equal(decided.proposal.state, "executed");
+  assert.ok(decided.executedRecordId);
+  const after = await readOwnerStore();
+  assert.ok(after.tasks.some((t) => t.id === decided.executedRecordId));
+  console.log("  ✓ proposal approve + stale version reject");
+
+  const run = await runDailyReviewNow("alexis");
+  assert.equal(run.state, "succeeded");
+  console.log("  ✓ run-now daily review");
+
+  const turn = await runAssistantTurn({
+    owner: "alexis",
+    message: "What should I do today?",
+  });
+  assert.equal(turn.simulated, true);
+  assert.ok(turn.toolResults.length >= 1);
+  console.log("  ✓ simulated assistant tool path");
+
+  const assignTurn = await runAssistantTurn({
+    owner: "alexis",
+    message: "Assign Alexis bathroom and fridge verification today with photo evidence.",
+  });
+  assert.ok(assignTurn.reply.proposalIds?.length);
+  const afterAssign = await readOwnerStore();
+  const pending = afterAssign.proposals.find(
+    (p) => p.id === assignTurn.reply.proposalIds![0] && p.state === "proposed",
+  );
+  assert.ok(pending, "assistant propose_task must persist (no stale store overwrite)");
+  console.log("  ✓ assistant assign proposes and persists");
+
+  // Cesar-private playbook/tasks never leaked via Alexis assistant tools
+  const { searchApprovedPlaybook } = await import("../src/lib/owner-os/tools");
+  const pb = await searchApprovedPlaybook("alexis", "rent");
+  assert.ok(
+    !(JSON.stringify(pb.data) || "").toLowerCase().includes("christian"),
+  );
+  console.log("  ✓ playbook search stays clear of Cesar-private topics");
+
   console.log("\nAll Owner OS tests passed.");
 }
 

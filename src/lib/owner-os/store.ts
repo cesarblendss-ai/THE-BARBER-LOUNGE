@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 
+import { migrateOwnerStore } from "@/lib/owner-os/migrate";
 import { createEmptyOwnerStore, seedDemoOwnerStore } from "@/lib/owner-os/seed";
 import type {
   BarberDayMetrics,
@@ -35,7 +36,7 @@ export async function readOwnerStore(): Promise<OwnerOsStore> {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as OwnerOsStore;
     if (!parsed.version) throw new Error("bad store");
-    return parsed;
+    return migrateOwnerStore(parsed);
   } catch {
     const fresh = ownerOsDemoMode() ? seedDemoOwnerStore() : createEmptyOwnerStore();
     await writeOwnerStore(fresh);

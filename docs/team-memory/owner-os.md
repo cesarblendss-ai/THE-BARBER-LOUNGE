@@ -1,63 +1,68 @@
-# Owner OS — private Cesar / Alexis ops
+# Owner OS — agentic private ops (Cesar / Alexis)
 
 **Last verified:** 2026-12-24 (America/Los_Angeles)
 
-Private owner operating system for Monday Dec 28. **Not** the public site, booking, or a Mud Worx rebuild — UI patterns adapted from Mud Worx CRM (`9465096`).
+Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone of another vendor). Not a second CRM.
 
-## Status
+## Checkpoint
 
-| Item | State |
+| Item | Value |
 |------|--------|
 | Branch / PR | `cursor/owner-os-monday-c298` · [#40](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/40) |
-| Checkpoint before Mud UI refactor | `f7ef745` |
-| Production deploy | **Blocked** — no magic-link / verified email-SMS channel yet |
-| Demo mode | `OWNER_OS_USE_DEMO=1` outside production → role picker, no password |
-| Data | JSON under `data/owner-os/` (gitignored). Demo isolated |
+| Pre-Mud UI | `f7ef745` |
+| Pre-agentic | `ac8226a` |
+| Production deploy | **Blocked** (magic-link auth + durable scheduler) |
+| Store note | Assistant turn re-reads after tools so `propose_*` writes are not clobbered |
 
-## Auth
+## Module status (Phase 1)
 
-| Mode | How |
-|------|-----|
-| **Local DEMO** | Centered card → Cesar or Alexis → **Open workspace**. No password. DEMO badge. 12h httpOnly cookie. |
-| **Real owners** | **Not ready.** Need expiring single-use links (or verified equivalent). Old `OWNER_CESAR_KEY` / `OWNER_ALEXIS_KEY` fields are **rejected**. |
-
-Do **not** have Alexis Add to Home Screen until real auth is connected and deploy is approved.
+| Module | Status |
+|--------|--------|
+| Shell + demo login | Implemented & verified |
+| Today / Performance / Import / Pipelines | Implemented & verified |
+| AI assistant + typed tools | Implemented — **simulated** without `OPENAI_API_KEY`; live path wired |
+| Approvals (propose → approve → execute) | Implemented & verified |
+| Inbox | Implemented |
+| Settings + run-now daily review | Implemented |
+| Durable cron/queue | **Blocker** — documented; use Run now |
+| Magic-link real auth | **Blocker** |
+| Booksy live connector | Planned / Dot manual CSV only |
+| External messaging / publish | Not in this sprint |
 
 ## Local preview
 
 ```bash
-# .env.local
 OWNER_OS_USE_DEMO=1
 OWNER_OS_SIGNING_SECRET=<random>
-# optional: OWNER_OS_SESSION_HOURS=12
+# optional when Cesar approves spend:
+# OPENAI_API_KEY=…
+# OWNER_OS_OPENAI_MODEL=gpt-4o-mini
 
 npm run dev
-# open http://localhost:3000/owner/login  (or :3001 if that port is in use)
+# http://localhost:3001/owner/login
+npm run test:owner-os
 ```
 
-Routes: `/owner` · `/owner/performance` · `/owner/pipelines` · `/owner/import`
+Routes: `/owner` · `/performance` · `/assistant` · `/pipelines` · `/inbox` · `/import` · `/settings`
 
-## Mud Worx UI patterns used
+## Auth
 
-- Background `#f4f1fb`, accent `#6d4dff`, white cards ~28px radius
-- Desktop 240px left rail · mobile header + bottom tabs + More
-- Purple priority card on Today · list cards not tables
+- **Demo:** role picker → Open workspace (no password), isolated store
+- **Real:** blocked until passwordless single-use links
+- Old owner keys rejected · CSRF same-origin on mutations · Cesar-private never to Alexis/AI shared tools
 
-## Booksy CSV
+## AI tools (server-validated)
 
-Template: `scripts/fixtures/owner-os-metrics-sample.csv`  
-Import: file/paste → preview → duplicates → confirm. Null ≠ 0.
+READ: today/overdue tasks, performance, latest import, pipeline, playbook  
+DRAFT: propose_task, propose_coaching_plan (approval required)  
+WRITE after approve only: create task, save coaching note  
 
-## Tests
+Never: Booksy mutations, outbound messages, purchases, unrestricted SQL.
 
-```bash
-OWNER_OS_USE_DEMO=1 OWNER_OS_SIGNING_SECRET=test npm run test:owner-os
-```
+## Human next steps
 
-## Next human steps
-
-1. Keep rehearsal on local DEMO only through Dec 28 if needed
-2. Choose email or SMS channel for Cesar/Alexis magic links before any prod deploy
-3. Confirm roster with both owners
-4. Dot verifies one aggregate export semantics
-5. After auth + approve: Alexis → `/owner` → Share → Add to Home Screen (manifest standalone; SW does not cache `/owner` or `/api/owner`)
+1. Rehearse DEMO locally through Dec 28 if needed  
+2. Approve OpenAI spend + set server `OPENAI_API_KEY` for live assistant  
+3. Choose magic-link channel (email/SMS) before prod  
+4. Dot: one verified staff aggregate export → Import  
+5. After auth + approval: Alexis Add to Home Screen  
