@@ -64,7 +64,9 @@ Must cover: evidence gate, assignee deny, import CSRF/integrity, recurrence spaw
 Gate: visual QA 390/768/1440 — passed (artifacts under `/opt/cursor/artifacts/owner-os-p2-*`).
 
 ## Phase 3 — Adhere Intelligence
-Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key creates persistent approved action. **Stop if spend not approved.**
+Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key creates persistent approved action.
+
+**STOPPED pending Cesar authorization:** approve API spend + set server `OPENAI_API_KEY` / ceiling. Simulated path already works; will not enable live spend without approval.
 
 ## Phase 4 — Business intelligence
 Verified Booksy aggregate imports, profiles, coaching. Null≠0; rebook ≠ retention.
