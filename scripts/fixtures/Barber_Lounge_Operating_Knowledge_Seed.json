@@ -1,0 +1,260 @@
+{
+  "seedId": "tbl-operating-knowledge-v1",
+  "schemaVersion": 1,
+  "generatedFor": "Owner OS review import — NOT authoritative Booksy data",
+  "visibilityDefault": "shared",
+  "notes": [
+    "Proposed structured knowledge package from Cesar / Adhere overnight directive.",
+    "Must go through knowledge inbox accept/correct/reject before entering assistant context.",
+    "Interview numbers are observations, not verified cohorts.",
+    "Retention horizon (30 vs 45) is NOT approved — block mature-cohort calc until owners set it."
+  ],
+  "facts": [
+    {
+      "stableKey": "shop.identity.name",
+      "category": "shop_identity",
+      "label": "Shop name",
+      "value": "The Barber Lounge",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "shop.identity.address",
+      "category": "shop_identity",
+      "label": "Address",
+      "value": "1518 A St, Antioch, CA 94509",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "shop.hours.official",
+      "category": "hours",
+      "label": "Official hours (owner decision)",
+      "value": "10:00–19:00 daily",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24",
+      "notes": "Holiday exceptions unverified. Public Booksy/Google listings may mismatch — treat as verification action, not silent overwrite."
+    },
+    {
+      "stableKey": "shop.prices.signature_cut",
+      "category": "pricing",
+      "label": "Signature Haircut",
+      "value": 50,
+      "valueType": "number",
+      "unit": "USD",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "shop.prices.cut_beard",
+      "category": "pricing",
+      "label": "Signature Haircut & Beard",
+      "value": 65,
+      "valueType": "number",
+      "unit": "USD",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "shop.prices.kids_or_listed_35",
+      "category": "pricing",
+      "label": "Listed $35 service (owner report)",
+      "value": 35,
+      "valueType": "number",
+      "unit": "USD",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24",
+      "notes": "Confirm public listing name before using in marketing copy."
+    },
+    {
+      "stableKey": "shop.booth_rent.standard_weekly",
+      "category": "finance",
+      "label": "Standard weekly booth rent",
+      "value": 280,
+      "valueType": "number",
+      "unit": "USD",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24",
+      "notes": "Standard booth rent figure for shared ops. Separate Cesar-only personal rent notes stay Cesar-private and are NOT in this seed."
+    },
+    {
+      "stableKey": "roles.cesar",
+      "category": "roles",
+      "label": "Cesar ownership",
+      "value": "Growth, content, analytics, recruitment, towel coordination",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "roles.alexis",
+      "category": "roles",
+      "label": "Alexis ownership",
+      "value": "Floor checks, customer service, coaching, rebooking accountability, delegation",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "roles.shared",
+      "category": "roles",
+      "label": "Shared ownership",
+      "value": "Shared decisions and review",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "ops.booking_method",
+      "category": "operations",
+      "label": "Booking method",
+      "value": "Booksy + site book-first funnel",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    },
+    {
+      "stableKey": "policy.retention_horizon_days",
+      "category": "metrics_policy",
+      "label": "Approved retention return horizon (days)",
+      "value": null,
+      "valueType": "number",
+      "sourceKind": "draft_proposal",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24",
+      "notes": "30d (prior master-spec draft) and 45d (seed draft) are BOTH unapproved. Block mature-cohort retention until owners accept an explicit horizon."
+    },
+    {
+      "stableKey": "lou.expansion",
+      "category": "staffing",
+      "label": "Lou expansion / terms",
+      "value": "Not finalized",
+      "valueType": "string",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "effectiveDate": "2026-12-24"
+    }
+  ],
+  "observations": [
+    {
+      "stableKey": "obs.sebas.interview.rebook_style",
+      "subject": "sebas",
+      "label": "Sebas interview — rebooking / relationship",
+      "value": "Described offering next appointment, relationship building, consultation; acquisition via networking; inconsistent posting.",
+      "sourceKind": "staff_observation",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "notes": "Qualitative. Not verified cohort data."
+    },
+    {
+      "stableKey": "obs.rami.interview.volume",
+      "subject": "rami",
+      "label": "Rami interview — volume / rebooking claim",
+      "value": "Reported roughly 25 cuts and no rebooking at interview.",
+      "sourceKind": "staff_observation",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "notes": "NOT verified cohort data. Do not publish as performance score."
+    },
+    {
+      "stableKey": "obs.alexis.structure_gap",
+      "subject": "alexis",
+      "label": "Alexis — structure / measurement gaps",
+      "value": "Identified missing structure, check-ins, and rebooking measurement.",
+      "sourceKind": "owner_reported",
+      "visibility": "shared",
+      "verificationState": "proposed"
+    }
+  ],
+  "competitors": [
+    {
+      "stableKey": "comp.sample.antioch_cut_band",
+      "area": "Antioch / Oakley / Brentwood",
+      "comparableService": "Men's haircut (advertised)",
+      "advertisedPriceBandUsd": [45, 70],
+      "sourceKind": "public_snapshot",
+      "visibility": "shared",
+      "verificationState": "proposed",
+      "sourceUrl": null,
+      "accessedAt": null,
+      "notes": "Seed market sample only. Re-check live public sources only if web spend/access authorized. Do not infer sales or retention from listings."
+    }
+  ],
+  "recommendedExperiments": [
+    {
+      "stableKey": "exp.price_hold",
+      "category": "DO",
+      "title": "Hold $50/$65 until demand/margin evidence",
+      "hypothesis": "Advertised competitor band does not clearly force a price change",
+      "kpi": "eligible_completed_visits + offer_rate (when imported)",
+      "measurementPeriodDays": 14,
+      "expectedTarget": "No price change without verified demand signal",
+      "effort": "low",
+      "confidence": "medium",
+      "downside": "Leaving money on table if already underpriced — unproven"
+    },
+    {
+      "stableKey": "exp.hours_listing_verify",
+      "category": "DO",
+      "title": "Verify Booksy/Google hours vs owner 10–7 decision",
+      "hypothesis": "Public listing mismatch confuses booking",
+      "kpi": "listing_match_boolean + holiday_policy_documented",
+      "measurementPeriodDays": 7,
+      "expectedTarget": "Listings match owner-approved hours or disagreement logged",
+      "effort": "low",
+      "confidence": "high",
+      "downside": "Wrong update without holiday policy"
+    },
+    {
+      "stableKey": "exp.recruit_experienced",
+      "category": "ADD",
+      "title": "Qualified experienced-barber recruitment pipeline",
+      "hypothesis": "Structured outreach raises reply rate vs ad-hoc DMs",
+      "kpi": "recruit_replies / outreach_sent",
+      "measurementPeriodDays": 21,
+      "expectedTarget": "Measurable reply rate on drafted outreach (manual send)",
+      "effort": "medium",
+      "confidence": "medium",
+      "downside": "Time cost; no auto-send until Twilio approved"
+    },
+    {
+      "stableKey": "exp.consultation_content",
+      "category": "ADD",
+      "title": "Authentic consultation / after-care content",
+      "hypothesis": "Consented consultation clips improve new-client interest",
+      "kpi": "approved_content_posts with booking_source self-report when available",
+      "measurementPeriodDays": 21,
+      "expectedTarget": "Attribution labeled unavailable until Booksy/manual link exists — track posts + self-report only",
+      "effort": "medium",
+      "confidence": "low",
+      "downside": "Vanity metrics if clicks equated to bookings"
+    }
+  ]
+}

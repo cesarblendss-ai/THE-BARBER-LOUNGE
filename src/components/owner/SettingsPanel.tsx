@@ -36,6 +36,7 @@ export function SettingsPanel() {
   >([]);
   const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const [heartbeat, setHeartbeat] = useState<string | null>(null);
 
   async function refreshJobs() {
     const res = await fetch("/api/owner/jobs");
@@ -47,10 +48,12 @@ export function SettingsPanel() {
       runs?: typeof runs;
       schedules?: ScheduleRow[];
       schedulerNote?: string;
+      workerHeartbeatAt?: string | null;
     };
     setRuns(data.runs ?? []);
     setSchedules(data.schedules ?? []);
     setNote(data.schedulerNote ?? null);
+    setHeartbeat(data.workerHeartbeatAt ?? null);
   }
 
   useEffect(() => {
@@ -112,6 +115,12 @@ export function SettingsPanel() {
         <p className="text-[17px] text-[var(--owner-muted)]">
           {note ??
             "Local durable schedules persist in the store. Production Vercel cron is a deploy blocker."}
+        </p>
+        <p className="text-[15px] text-[var(--owner-muted-2)]">
+          Worker heartbeat:{" "}
+          {heartbeat
+            ? new Date(heartbeat).toLocaleString("en-US", { timeZone: "America/Los_Angeles" })
+            : "none — not green until tick/worker runs"}
         </p>
         <ul className="space-y-2 text-[15px]">
           {schedules.map((s) => (

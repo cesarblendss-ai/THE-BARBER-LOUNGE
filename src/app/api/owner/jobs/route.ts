@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     owner,
     runs,
     schedules: store.schedules ?? [],
+    workerHeartbeatAt: store.workerHeartbeatAt ?? null,
     schedulerNote:
       "Local durable schedules persist in the owner store. Tick via Settings or `npm run owner-os:worker`. Production Vercel cron is a documented deploy blocker — not claimed live.",
   });

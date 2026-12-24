@@ -214,7 +214,111 @@ export type ProposedActionKind =
   | "content_brief"
   | "recruitment_draft"
   | "weekly_review"
-  | "schedule_job";
+  | "schedule_job"
+  | "knowledge_accept"
+  | "experiment";
+
+export type KnowledgeVerificationState =
+  | "proposed"
+  | "accepted"
+  | "corrected"
+  | "rejected"
+  | "stale";
+
+export type KnowledgeSourceKind =
+  | "owner_reported"
+  | "staff_observation"
+  | "public_snapshot"
+  | "verified_import"
+  | "draft_proposal"
+  | "synthetic_demo";
+
+export type KnowledgeFact = {
+  id: string;
+  stableKey: string;
+  category: string;
+  label: string;
+  /** Canonical JSON-serializable value */
+  value: unknown;
+  previousValue?: unknown;
+  valueType: "string" | "number" | "boolean" | "object" | "null";
+  unit?: string | null;
+  sourceKind: KnowledgeSourceKind;
+  sourceId?: string | null;
+  visibility: "shared" | "cesar";
+  verificationState: KnowledgeVerificationState;
+  effectiveDate: string;
+  version: number;
+  notes?: string | null;
+  proposedAt: string;
+  decidedBy?: OwnerId | null;
+  decidedAt?: string | null;
+  /** Isolated demo namespace — never mix into live assistant context */
+  namespace: "live" | "demo" | "seed_inbox";
+};
+
+export type DecisionCategory = "DO" | "ADD" | "REMOVE" | "PIVOT" | "INSUFFICIENT_EVIDENCE";
+
+/** Owner decision / experiment — distinct from tasks. */
+export type DecisionRecord = {
+  id: string;
+  stableKey?: string | null;
+  category: DecisionCategory;
+  title: string;
+  /** Observation vs interpretation vs recommendation */
+  layer: "observation" | "interpretation" | "recommendation" | "decision";
+  evidenceIds: string[];
+  hypothesis: string | null;
+  decisionOwner: OwnerId | "shared";
+  proposedIntervention: string | null;
+  kpi: string | null;
+  measurementPeriodDays: number | null;
+  /** Target, not a prediction */
+  expectedTarget: string | null;
+  effort: "low" | "medium" | "high" | null;
+  dependency: string | null;
+  confidence: "low" | "medium" | "high" | null;
+  downside: string | null;
+  reviewDate: string | null;
+  status: "proposed" | "approved" | "active" | "kept" | "adjusted" | "stopped" | "rejected";
+  baselineNote?: string | null;
+  learningNote?: string | null;
+  linkedTaskIds: string[];
+  linkedProposalIds: string[];
+  cesarPrivate?: boolean;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: OwnerId | "system";
+};
+
+/** Owner-approved metric definition — required before mature retention calc. */
+export type MetricPolicy = {
+  metricDefinitionVersion: string;
+  /** null until explicitly approved — blocks mature-cohort retention */
+  retentionHorizonDays: number | null;
+  retentionHorizonApprovedBy: OwnerId | null;
+  retentionHorizonApprovedAt: string | null;
+  notes?: string | null;
+};
+
+export type CompetitorEvidence = {
+  id: string;
+  stableKey: string;
+  area: string;
+  comparableService: string;
+  advertisedPriceUsd: number | null;
+  advertisedPriceBandUsd?: [number, number] | null;
+  durationMinutes?: number | null;
+  sourceUrl: string | null;
+  accessedAt: string | null;
+  sourceAgeDays?: number | null;
+  bookingFunnel?: string | null;
+  positioning?: string | null;
+  notes?: string | null;
+  visibility: "shared";
+  verificationState: KnowledgeVerificationState;
+  namespace: "live" | "demo" | "seed_inbox";
+};
 
 export type ProposedActionState =
   | "proposed"
@@ -232,6 +336,8 @@ export type ProposedAction = {
   /** Immutable validated payload — revalidated at execution */
   payload: Record<string, unknown>;
   payloadVersion: number;
+  /** SHA-256 of canonical JSON payload — rechecked at execution */
+  payloadHash?: string | null;
   proposedBy: OwnerId | "system";
   proposedAt: string;
   expiresAt: string;
@@ -240,6 +346,8 @@ export type ProposedAction = {
   decidedAt?: string | null;
   executedAt?: string | null;
   executionResult?: string | null;
+  /** Prior execution receipt for idempotent replay */
+  executionReceiptId?: string | null;
   idempotencyKey: string;
   /** Never show Cesar-private proposals to Alexis */
   cesarPrivate?: boolean;
@@ -368,5 +476,11 @@ export type OwnerOsStore = {
   threads: AssistantThread[];
   playbook: PlaybookEntry[];
   schedules: OwnerSchedule[];
+  knowledge: KnowledgeFact[];
+  decisions: DecisionRecord[];
+  competitorEvidence: CompetitorEvidence[];
+  metricPolicy: MetricPolicy;
+  /** Last successful worker/tick heartbeat (ISO) — UI staleness check */
+  workerHeartbeatAt?: string | null;
   updatedAt: string;
 };

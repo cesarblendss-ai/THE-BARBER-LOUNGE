@@ -37,6 +37,7 @@ This folder is **read-write** for agents. It holds what's true *right now* — d
 | `owner-os-monday-readiness.md` | Dec 28 dual-owner checklist + demo reset |
 | `owner-os-scalability.md` | Phase 7 multi-location architecture (docs only) |
 | `owner-os-import-dictionary.md` | Booksy aggregate CSV column meanings |
+| `owner-os-source-register.md` | Evidence sources + missing refs for overnight loop |
 
 ## Agent workflow
 

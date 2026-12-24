@@ -22,9 +22,17 @@ type Payload = {
   home: HomeBundle;
 };
 
+type BriefPayload = {
+  priorities: Array<{ id: string; title: string; why: string }>;
+  metricsNote: string;
+  knowledgeGaps: string[];
+  workerStale: boolean;
+};
+
 export function OwnerHome() {
   const router = useRouter();
   const [data, setData] = useState<Payload | null>(null);
+  const [brief, setBrief] = useState<BriefPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRest, setShowRest] = useState(false);
 
@@ -40,6 +48,11 @@ export function OwnerHome() {
       return;
     }
     setData(json);
+    const briefRes = await fetch("/api/owner/brief");
+    if (briefRes.ok) {
+      const b = (await briefRes.json()) as { brief?: BriefPayload };
+      setBrief(b.brief ?? null);
+    }
   }, [router]);
 
   useEffect(() => {
@@ -75,6 +88,29 @@ export function OwnerHome() {
         <p className="rounded-2xl bg-[var(--owner-soft)] px-4 py-3 text-[15px] text-[var(--owner-accent)]">
           DEMO — sample tasks only. Not production shop data.
         </p>
+      ) : null}
+
+      {brief ? (
+        <section className="rounded-[28px] bg-white p-5 space-y-2">
+          <p className="text-[15px] font-semibold text-[var(--owner-accent)]">Morning brief</p>
+          <p className="text-[15px] text-[var(--owner-muted)]">{brief.metricsNote}</p>
+          {brief.workerStale ? (
+            <p className="text-[15px] text-[var(--owner-muted-2)]">
+              Worker heartbeat stale or missing — schedules not confirmed green. Use Settings → Tick
+              or <code>npm run owner-os:worker</code>.
+            </p>
+          ) : null}
+          {brief.knowledgeGaps.length > 0 ? (
+            <ul className="list-disc pl-5 text-[15px] text-[var(--owner-muted)]">
+              {brief.knowledgeGaps.map((g) => (
+                <li key={g}>{g}</li>
+              ))}
+            </ul>
+          ) : null}
+          <Link href="/owner/knowledge" className="inline-block text-[15px] font-semibold text-[var(--owner-accent)]">
+            Open knowledge inbox
+          </Link>
+        </section>
       ) : null}
 
       <section className="rounded-[28px] bg-[var(--owner-accent)] p-5 text-white">

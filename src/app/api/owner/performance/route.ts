@@ -57,12 +57,13 @@ export async function GET(request: NextRequest) {
       weekStart: thisWeek,
       priorWeekStart: priorWeek,
       barber,
-      thisWeek: aggregateMetrics(weekRows),
-      priorWeek: aggregateMetrics(priorRows),
+      thisWeek: aggregateMetrics(weekRows, store.metricPolicy),
+      priorWeek: aggregateMetrics(priorRows, store.metricPolicy),
       coaching: coachingFor(barber.id),
       latestImportAt,
+      metricPolicy: store.metricPolicy,
       note:
-        "Rebook = confirmed next / eligible completed. Retention = matured first-time cohort only. Never equate the two.",
+        "Rebook = confirmed next / eligible completed. Retention = matured first-time cohort only when horizon approved. Never equate the two.",
     });
   }
 
@@ -77,8 +78,8 @@ export async function GET(request: NextRequest) {
       );
       return {
         barber,
-        thisWeek: aggregateMetrics(weekRows),
-        priorWeek: aggregateMetrics(priorRows),
+        thisWeek: aggregateMetrics(weekRows, store.metricPolicy),
+        priorWeek: aggregateMetrics(priorRows, store.metricPolicy),
         coaching: coachingFor(barber.id),
       };
     });
@@ -86,6 +87,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     owner,
     isDemo: store.isDemo,
+    metricPolicy: store.metricPolicy,
     weekStart: thisWeek,
     priorWeekStart: priorWeek,
     roster: store.roster,

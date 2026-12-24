@@ -1,9 +1,10 @@
 # Barber Lounge Owner OS — BUILD PLAN
 
-**Checkpoint SHA:** `e3cca6d9bc181de6a7ee9ba4c93fe5018df96107`  
+**Checkpoint SHA (pre-overnight):** `cfc53caf6a29796a689fd33476057da4f5aa31f8`  
+**Original baseline:** `e3cca6d9bc181de6a7ee9ba4c93fe5018df96107`  
 **Working branch:** `cursor/owner-os-phased-c298` (from `cursor/owner-os-monday-c298`)  
 **Target readiness:** Monday, December 28, 2026 (America/Los_Angeles)  
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-24 (overnight intelligence loop)
 
 Do not rebuild working infrastructure. Public site / booking untouched. No client CRM. No client PII. No invented Booksy APIs. Christian rent = Cesar-private. No prod deploy without approval.
 
@@ -15,8 +16,9 @@ Do not rebuild working infrastructure. Public site / booking untouched. No clien
 |-------|------|--------|------|
 | 1 | Stability | **COMPLETE** (2026-12-24) | Existing core workflows pass tests |
 | 2 | Interface | **COMPLETE** (2026-12-24) | Mobile + desktop visual QA |
-| 3 | Adhere Intelligence | **STOPPED** — OpenAI spend approval | Real AI → authorized persistent action |
+| 3 | Adhere Intelligence | **PARTIAL** — deterministic loop verified; live OpenAI gated | Real AI → authorized persistent action |
 | 4 | Business intelligence | **IMPLEMENTED** — gate needs Dot CSV verify | Verified import calc match |
+| O/N | Local intelligence loop | **VERIFIED** in demo tests | Seed→brief→approve→complete→decision |
 | 5 | Agentic automation | **COMPLETE** (local durable) — prod cron blocked | Scheduled workflow persists results |
 | 6 | Operational readiness | **PARTIAL** — demo dual-owner ready; auth/deploy blocked | Both owners operate independently |
 | 7 | Future scalability | **COMPLETE** (docs only) | Must not delay Mon readiness |
@@ -66,7 +68,24 @@ Gate: visual QA 390/768/1440 — passed (artifacts under `/opt/cursor/artifacts/
 ## Phase 3 — Adhere Intelligence
 Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key creates persistent approved action.
 
-**STOPPED pending Cesar authorization:** approve API spend + set server `OPENAI_API_KEY` / ceiling. Simulated path already works; will not enable live spend without approval.
+**Live spend still STOPPED** pending Cesar authorization (`OPENAI_API_KEY` / ceiling).
+
+### Overnight local loop (2026-12-24) — verified without live model
+
+| ID | Task | Status |
+|----|------|--------|
+| 3.1 | Fix Task not found vs forbidden ambiguity + regression | **done** |
+| 3.2 | Knowledge seed fixture + preview/accept/reject inbox | **done** |
+| 3.3 | Source register (missing master spec / attached seed recorded) | **done** |
+| 3.4 | Metric policy: retention horizon gate; numerator≤denominator | **done** |
+| 3.5 | Decision records + competitor public-only evidence | **done** |
+| 3.6 | Deterministic `draft_owner_brief` + Today brief strip | **done** |
+| 3.7 | Approval payload hash + execution receipt replay | **done** |
+| 3.8 | Worker heartbeat on tick | **done** |
+| 3.9 | Thin E2E test (seed→brief→propose→approve→complete→decision) ×2 idempotent | **done** |
+| 3.10 | Live OpenAI / web search / budget reservations | **gated** |
+
+Assistant remains **labeled simulated** without key — never pretends to be live.
 
 ## Phase 4 — Business intelligence
 

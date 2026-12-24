@@ -118,6 +118,17 @@ export function createEmptyOwnerStore(): OwnerOsStore {
       },
     ],
     schedules: [], // migrateOwnerStore seeds defaultSchedules on read
+    knowledge: [],
+    decisions: [],
+    competitorEvidence: [],
+    metricPolicy: {
+      metricDefinitionVersion: "tbl-metrics-v1",
+      retentionHorizonDays: null,
+      retentionHorizonApprovedBy: null,
+      retentionHorizonApprovedAt: null,
+      notes: "Retention horizon not approved — mature cohort calc blocked",
+    },
+    workerHeartbeatAt: null,
     updatedAt: new Date().toISOString(),
   };
 }

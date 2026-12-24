@@ -1,5 +1,8 @@
 import { createHash } from "crypto";
 
+import { canonicalPayloadHash } from "@/lib/owner-os/approvals";
+import { draftOwnerBrief } from "@/lib/owner-os/brief";
+import { approvedKnowledgeForAssistant } from "@/lib/owner-os/knowledge";
 import { aggregateMetrics, formatPct } from "@/lib/owner-os/metrics";
 import { ensureRecruitDraft, newId, readOwnerStore, visibleTasksForOwner, writeOwnerStore } from "@/lib/owner-os/store";
 import { isOverdue, tasksForHome } from "@/lib/owner-os/today";
@@ -86,7 +89,7 @@ export async function getPerformance(
     return true;
   });
   const latestImport = store.importBatches.find((b) => b.confirmed)?.uploadedAt ?? null;
-  const agg = aggregateMetrics(rows);
+  const agg = aggregateMetrics(rows, store.metricPolicy);
   return {
     ok: true,
     tool: "get_performance",
@@ -98,11 +101,76 @@ export async function getPerformance(
       offer: { ...agg.offer, label: formatPct(agg.offer) },
       rebook: { ...agg.rebook, label: formatPct(agg.rebook) },
       retention: { ...agg.retention, label: formatPct(agg.retention) },
+      metricDefinitionVersion: store.metricPolicy?.metricDefinitionVersion ?? null,
+      retentionHorizonDays: store.metricPolicy?.retentionHorizonDays ?? null,
       latestImport,
       isDemo: store.isDemo,
-      note: "Unknown metrics are null, not zero. Immature cohorts are not ranked as poor retention.",
+      note: "Unknown metrics are null, not zero. Retention blocked until horizon approved. Immature cohorts are not ranked as poor retention.",
     },
     citations: rows.slice(0, 5).map((r) => ({ label: `${r.date}/${r.barberId}`, id: r.id })),
+  };
+}
+
+export async function getKnowledge(owner: OwnerId, query?: string): Promise<ToolResult> {
+  const store = await readOwnerStore();
+  const approved = approvedKnowledgeForAssistant(owner, store.knowledge, store.isDemo);
+  const q = (query ?? "").toLowerCase().trim();
+  const hits = q
+    ? approved.filter(
+        (f) =>
+          f.label.toLowerCase().includes(q) ||
+          f.stableKey.toLowerCase().includes(q) ||
+          String(f.value).toLowerCase().includes(q),
+      )
+    : approved.slice(0, 12);
+  return {
+    ok: true,
+    tool: "get_knowledge",
+    detail: `${hits.length} approved fact(s)${store.isDemo ? " · DEMO namespace" : ""}`,
+    data: {
+      facts: hits.map((f) => ({
+        id: f.id,
+        stableKey: f.stableKey,
+        label: f.label,
+        value: f.value,
+        sourceKind: f.sourceKind,
+        verificationState: f.verificationState,
+      })),
+    },
+    citations: hits.map((f) => ({ label: f.label, id: f.id })),
+  };
+}
+
+export async function getCompetitorEvidence(owner: OwnerId): Promise<ToolResult> {
+  void owner;
+  const store = await readOwnerStore();
+  // Public competitor scope only — never attach private shop notes here.
+  const rows = store.competitorEvidence.map((c) => ({
+    id: c.id,
+    area: c.area,
+    comparableService: c.comparableService,
+    advertisedPriceBandUsd: c.advertisedPriceBandUsd ?? null,
+    sourceUrl: c.sourceUrl,
+    accessedAt: c.accessedAt,
+    verificationState: c.verificationState,
+  }));
+  return {
+    ok: true,
+    tool: "get_competitor_evidence",
+    detail: `${rows.length} public competitor snapshot(s) — no private shop fields`,
+    data: { competitors: rows },
+    citations: rows.map((r) => ({ label: r.area, id: r.id })),
+  };
+}
+
+export async function draftOwnerBriefTool(owner: OwnerId): Promise<ToolResult> {
+  const brief = await draftOwnerBrief(owner);
+  return {
+    ok: true,
+    tool: "draft_owner_brief",
+    detail: `${brief.priorities.length} priorities · queue ${brief.queueCount}`,
+    data: brief,
+    citations: brief.citations,
   };
 }
 
@@ -256,21 +324,23 @@ export async function proposeTask(
     };
   }
 
+  const payload = {
+    title: input.title,
+    assignee: input.assignedOwner,
+    dueAt: input.dueAt,
+    outcome: input.outcome ?? null,
+    evidenceRequired: input.evidenceRequired ?? "Completion notes",
+    category: input.assignedOwner === "alexis" ? "operations" : "growth",
+    createdBy: owner,
+  };
   const proposal: ProposedAction = {
     id: newId("prop"),
     kind: "create_task",
     title: `Create task: ${input.title}`,
     summary: `${input.assignedOwner} · due ${input.dueAt ?? "unspecified"} · evidence: ${input.evidenceRequired ?? "notes"}`,
-    payload: {
-      title: input.title,
-      assignee: input.assignedOwner,
-      dueAt: input.dueAt,
-      outcome: input.outcome ?? null,
-      evidenceRequired: input.evidenceRequired ?? "Completion notes",
-      category: input.assignedOwner === "alexis" ? "operations" : "growth",
-      createdBy: owner,
-    },
+    payload,
     payloadVersion: 1,
+    payloadHash: canonicalPayloadHash(payload),
     proposedBy: owner,
     proposedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString(),
@@ -431,6 +501,34 @@ export const TOOL_DEFINITIONS = [
   {
     type: "function" as const,
     function: {
+      name: "get_knowledge",
+      description: "Read owner-accepted knowledge facts only (proposed facts excluded)",
+      parameters: {
+        type: "object",
+        properties: { query: { type: ["string", "null"] } },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_competitor_evidence",
+      description: "Public competitor snapshots only — no private shop fields",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "draft_owner_brief",
+      description: "Deterministic morning brief with top 3 priorities and data gaps",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "propose_task",
       description: "Draft an internal task proposal — does NOT create until owner approves",
       parameters: {
@@ -508,6 +606,12 @@ export async function executeTool(
       return getAgentRuns(owner);
     case "search_approved_playbook":
       return searchApprovedPlaybook(owner, String(args.query ?? ""));
+    case "get_knowledge":
+      return getKnowledge(owner, args.query ? String(args.query) : undefined);
+    case "get_competitor_evidence":
+      return getCompetitorEvidence(owner);
+    case "draft_owner_brief":
+      return draftOwnerBriefTool(owner);
     case "propose_task":
       return proposeTask(owner, {
         title: String(args.title ?? "").trim(),

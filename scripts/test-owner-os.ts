@@ -55,13 +55,36 @@ async function main() {
   assert.equal(offerRate({ rebookingOffers: 0, eligibleCompletedVisits: 10 }).value, 0);
   assert.equal(sumNullable([null, null]), null);
   assert.equal(sumNullable([null, 2, 3]), 5);
+  // Without approved policy, retention is blocked (30d/45d drafts are not policy)
   assert.equal(
     actualRetentionRate({
       firstTimeReturnedInWindow: 2,
       firstTimeEligibleCohort: 4,
       returnWindowDays: 30,
     }).value,
+    null,
+  );
+  const approvedPolicy = {
+    metricDefinitionVersion: "tbl-metrics-v1",
+    retentionHorizonDays: 30,
+    retentionHorizonApprovedBy: "cesar" as const,
+    retentionHorizonApprovedAt: new Date().toISOString(),
+  };
+  assert.equal(
+    actualRetentionRate(
+      {
+        firstTimeReturnedInWindow: 2,
+        firstTimeEligibleCohort: 4,
+        returnWindowDays: 30,
+      },
+      approvedPolicy,
+    ).value,
     0.5,
+  );
+  // Numerator > denominator rejected
+  assert.equal(
+    rebookRate({ confirmedImmediateNextVisits: 12, eligibleCompletedVisits: 10 }).value,
+    null,
   );
   const agg = aggregateMetrics([
     {
@@ -89,7 +112,31 @@ async function main() {
   ]);
   assert.equal(agg.offer.value, null);
   assert.equal(agg.rebook.value, 0.5);
-  assert.equal(agg.retention.value, 0.5);
+  assert.equal(agg.retention.value, null); // no policy on aggregate default
+  assert.equal(aggregateMetrics([
+    {
+      id: "a",
+      date: "2026-12-22",
+      barberId: "sebas",
+      source: "t",
+      eligibleCompletedVisits: 6,
+      rebookingOffers: null,
+      confirmedImmediateNextVisits: 3,
+      newClients: 1,
+      returningClients: 5,
+      cancellations: null,
+      noShows: 1,
+      availableSlots: 8,
+      contentPosted: 1,
+      productsSold: 2,
+      approvedPhotos: null,
+      firstTimeEligibleCohort: 4,
+      firstTimeReturnedInWindow: 2,
+      returnWindowDays: 30,
+      importedAt: new Date().toISOString(),
+      importBatchId: null,
+    },
+  ], approvedPolicy).retention.value, 0.5);
   // Immature cohort: rebook can exist while retention is unavailable — never equate
   const immature = aggregateMetrics([
     {
@@ -193,30 +240,60 @@ async function main() {
   assert.ok((reopened?.history.length ?? 0) > historyLen);
   console.log("  ✓ blocked rules + completion history");
 
-  // Cesar-private cannot be completed by Alexis
+  // Cesar-private cannot be completed by Alexis — must be forbidden, NOT "Task not found"
+  const { OwnerOsError, isOwnerOsError } = await import("../src/lib/owner-os/errors");
   const privateTask = cesarTasks.find((t) => t.cesarPrivate);
   assert.ok(privateTask);
-  const denied = await updateTaskStatus({
-    taskId: privateTask!.id,
-    owner: "alexis",
-    status: "done",
-    evidenceNotes: "should not matter",
-  });
-  assert.equal(denied, null);
-  console.log("  ✓ Alexis cannot complete Cesar-private");
+  let privateCode: string | null = null;
+  try {
+    await updateTaskStatus({
+      taskId: privateTask!.id,
+      owner: "alexis",
+      status: "done",
+      evidenceNotes: "should not matter",
+    });
+  } catch (err) {
+    assert.ok(isOwnerOsError(err));
+    privateCode = (err as InstanceType<typeof OwnerOsError>).code;
+    assert.equal((err as InstanceType<typeof OwnerOsError>).message.includes("not found"), false);
+  }
+  assert.equal(privateCode, "forbidden");
+  console.log("  ✓ Alexis cannot complete Cesar-private (forbidden, not not_found)");
 
   const cesarOnly = cesarTasks.find(
     (t) => !t.cesarPrivate && t.assignee === "cesar" && t.status === "open",
   );
   assert.ok(cesarOnly);
-  const assigneeDenied = await updateTaskStatus({
-    taskId: cesarOnly!.id,
-    owner: "alexis",
-    status: "done",
-    evidenceNotes: "photo",
-  });
-  assert.equal(assigneeDenied, null);
-  console.log("  ✓ Alexis cannot complete Cesar-assigned task");
+  let assigneeCode: string | null = null;
+  try {
+    await updateTaskStatus({
+      taskId: cesarOnly!.id,
+      owner: "alexis",
+      status: "done",
+      evidenceNotes: "photo",
+    });
+  } catch (err) {
+    assert.ok(isOwnerOsError(err));
+    assigneeCode = (err as InstanceType<typeof OwnerOsError>).code;
+  }
+  assert.equal(assigneeCode, "forbidden");
+  console.log("  ✓ Alexis cannot complete Cesar-assigned task (forbidden)");
+
+  // Missing id → not_found (regression for ambiguous Task not found)
+  let missingCode: string | null = null;
+  try {
+    await updateTaskStatus({
+      taskId: "tsk_does_not_exist",
+      owner: "alexis",
+      status: "done",
+      evidenceNotes: "n/a",
+    });
+  } catch (err) {
+    assert.ok(isOwnerOsError(err));
+    missingCode = (err as InstanceType<typeof OwnerOsError>).code;
+  }
+  assert.equal(missingCode, "not_found");
+  console.log("  ✓ missing task id returns not_found (not silent null)");
 
   const daily = alexisTasks.find(
     (t) => t.recurrence === "daily" && t.status === "open" && t.assignee === "alexis",
@@ -405,13 +482,18 @@ Test Fade,$45,garage,test.fade,Antioch,garage cuts,
 
   const financePrivate = cesarVisible.find((t) => t.cesarPrivate && t.status === "open");
   assert.ok(financePrivate);
-  const alexisDenied = await updateTaskStatus({
-    taskId: financePrivate!.id,
-    owner: "alexis",
-    status: "done",
-    evidenceNotes: "should fail",
-  });
-  assert.equal(alexisDenied, null);
+  let financeDenied = false;
+  try {
+    await updateTaskStatus({
+      taskId: financePrivate!.id,
+      owner: "alexis",
+      status: "done",
+      evidenceNotes: "should fail",
+    });
+  } catch (err) {
+    financeDenied = isOwnerOsError(err) && err.code === "forbidden";
+  }
+  assert.equal(financeDenied, true);
 
   const cesarDone = await updateTaskStatus({
     taskId: financePrivate!.id,
@@ -451,6 +533,128 @@ Test Fade,$45,garage,test.fade,Antioch,garage cuts,
     "Alexis assistant must not surface Christian rent",
   );
   console.log("  ✓ dual-owner independence + private finance + separate threads");
+
+  // --- Overnight thin E2E intelligence loop (run twice without duplication) ---
+  await resetDemoStore();
+  const { previewImportKnowledgeSeed, decideKnowledgeFact, approvedKnowledgeForAssistant } =
+    await import("../src/lib/owner-os/knowledge");
+  const { draftOwnerBrief } = await import("../src/lib/owner-os/brief");
+  const { approveRetentionHorizon } = await import("../src/lib/owner-os/metric-policy");
+
+  const seed1 = await previewImportKnowledgeSeed("cesar");
+  assert.ok(seed1.added > 0);
+  const seed2 = await previewImportKnowledgeSeed("cesar");
+  assert.equal(seed2.added, 0, "second seed import must not duplicate");
+  assert.ok(seed2.skipped > 0);
+
+  const inbox = await readOwnerStore();
+  const hoursFact = inbox.knowledge.find((k) => k.stableKey === "shop.hours.official");
+  assert.ok(hoursFact);
+  await decideKnowledgeFact({
+    factId: hoursFact!.id,
+    owner: "cesar",
+    decision: "accepted",
+  });
+  const afterAccept = await readOwnerStore();
+  assert.equal(
+    afterAccept.knowledge.find((k) => k.id === hoursFact!.id)?.verificationState,
+    "accepted",
+  );
+  const forAssistant = approvedKnowledgeForAssistant("alexis", afterAccept.knowledge, true);
+  assert.ok(forAssistant.some((k) => k.stableKey === "shop.hours.official"));
+
+  // Retention still blocked until horizon approved
+  assert.equal(afterAccept.metricPolicy.retentionHorizonDays, null);
+  afterAccept.metricPolicy = approveRetentionHorizon(afterAccept.metricPolicy, 30, "cesar");
+  await writeOwnerStore(afterAccept);
+
+  const brief = await draftOwnerBrief("alexis");
+  assert.equal(brief.priorities.length <= 3, true);
+  assert.ok(brief.metricsNote.length > 0);
+  assert.equal(brief.simulated, true);
+
+  // Propose → approve → other owner can see assignment → evidence → complete → linked decision
+  const loopDue = "2026-12-28T17:30:00.000Z";
+  const loopPropose = await proposeTask("cesar", {
+    title: "[LOOP] Alexis verify opener name + backup",
+    assignedOwner: "alexis",
+    dueAt: loopDue,
+    evidenceRequired: "Named opener + backup note",
+    outcome: "Opening accountability clear",
+  });
+  assert.ok(loopPropose.proposalId);
+  const loopPropose2 = await proposeTask("cesar", {
+    title: "[LOOP] Alexis verify opener name + backup",
+    assignedOwner: "alexis",
+    dueAt: loopDue,
+    evidenceRequired: "Named opener + backup note",
+    outcome: "Opening accountability clear",
+  });
+  assert.equal(loopPropose2.proposalId, loopPropose.proposalId, "duplicate propose is idempotent");
+
+  const decidedLoop = await decideProposal({
+    proposalId: loopPropose.proposalId!,
+    owner: "cesar",
+    decision: "approved",
+    expectedVersion: 1,
+  });
+  assert.ok(decidedLoop.executedRecordId);
+  const replay = await decideProposal({
+    proposalId: loopPropose.proposalId!,
+    owner: "cesar",
+    decision: "approved",
+    expectedVersion: 1,
+  });
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.executedRecordId, decidedLoop.executedRecordId);
+
+  const afterLoop = await readOwnerStore();
+  const assigned = afterLoop.tasks.find((t) => t.id === decidedLoop.executedRecordId);
+  assert.ok(assigned);
+  assert.equal(assigned!.assignee, "alexis");
+  assert.ok(visibleTasksForOwner(afterLoop, "alexis").some((t) => t.id === assigned!.id));
+
+  const completed = await updateTaskStatus({
+    taskId: assigned!.id,
+    owner: "alexis",
+    status: "done",
+    evidenceNotes: "Opener: Alexis · Backup: Sebas",
+  });
+  assert.equal(completed.status, "done");
+  assert.ok(completed.evidenceNotes);
+
+  const linkStore = await readOwnerStore();
+  if (!linkStore.decisions.some((d) => d.stableKey === "exp.loop.opener_check")) {
+    linkStore.decisions.push({
+      id: `dec_loop_${Date.now()}`,
+      stableKey: "exp.loop.opener_check",
+      category: "DO",
+      title: "Keep daily opener naming check",
+      layer: "decision",
+      evidenceIds: [completed.id],
+      hypothesis: "Named opener reduces morning chaos",
+      decisionOwner: "alexis",
+      proposedIntervention: "Keep task in daily checklist",
+      kpi: "opener_named_boolean",
+      measurementPeriodDays: 7,
+      expectedTarget: "Opener named each open day",
+      effort: "low",
+      dependency: null,
+      confidence: "medium",
+      downside: "None material",
+      reviewDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+      status: "kept",
+      linkedTaskIds: [completed.id],
+      linkedProposalIds: [loopPropose.proposalId!],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      createdBy: "alexis",
+    });
+    await writeOwnerStore(linkStore);
+  }
+  const finalStore = await readOwnerStore();
+  assert.ok(finalStore.decisions.some((d) => d.stableKey === "exp.loop.opener_check"));
+  console.log("  ✓ thin E2E intelligence loop (seed→brief→propose→approve→complete→decision)");
 
   console.log("\nAll Owner OS tests passed.");
 }

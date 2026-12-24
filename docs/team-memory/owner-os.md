@@ -1,7 +1,7 @@
 # Owner OS — agentic private ops (Cesar / Alexis)
 
 **Last verified:** 2026-12-24 (America/Los_Angeles)  
-**Phased plan:** [`BUILD_PLAN.md`](../../BUILD_PLAN.md) — Phases 1–2 + 5 complete; 3 spend-gated; 4 needs Dot verify; **6 DEMO dual-owner ready** (auth/deploy blocked); 7 docs done.
+**Phased plan:** [`BUILD_PLAN.md`](../../BUILD_PLAN.md) — Phases 1–2 + 5 complete; **overnight local intelligence loop verified** (knowledge inbox, brief, contracts); Phase 3 live OpenAI still spend-gated; 4 needs Dot verify; 6 DEMO dual-owner ready (auth/deploy blocked); 7 docs done.
 
 Private mobile-first Owner OS. Mud Worx interaction patterns (not a visual clone of another vendor). Not a second CRM.
 

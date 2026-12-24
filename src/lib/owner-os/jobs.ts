@@ -314,5 +314,10 @@ export async function tickDueSchedules(asOwner: OwnerId = "alexis"): Promise<{
     await markScheduleResult(sched.id, run);
   }
 
+  // Heartbeat even when nothing was due — proves worker ran
+  const after = await readOwnerStore();
+  after.workerHeartbeatAt = new Date().toISOString();
+  await writeOwnerStore(after);
+
   return { ran, skipped };
 }

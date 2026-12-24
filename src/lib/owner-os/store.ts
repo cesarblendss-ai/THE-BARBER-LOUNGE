@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 
 import { isOwnerOsDemoMode } from "@/lib/owner-os/auth";
+import { OwnerOsError } from "@/lib/owner-os/errors";
 import { migrateOwnerStore } from "@/lib/owner-os/migrate";
 import {
   buildRecruitOutreachDraft,
@@ -147,24 +148,38 @@ export async function updateTaskStatus(input: {
   blockedNextAction?: string;
   evidenceNotes?: string;
   verifiedBy?: OwnerId | null;
-}): Promise<OwnerTask | null> {
+}): Promise<OwnerTask> {
   return withStoreMutation(async () => {
     const store = await readOwnerStore();
     const task = store.tasks.find((t) => t.id === input.taskId);
-    if (!task) return null;
-    if (task.cesarPrivate && input.owner !== "cesar") return null;
-    if (task.assignee !== "shared" && task.assignee !== input.owner) return null;
+    if (!task) {
+      throw new OwnerOsError("not_found", "Task not found");
+    }
+    // Permission failures must NOT masquerade as "Task not found" (prior UX bug).
+    if (task.cesarPrivate && input.owner !== "cesar") {
+      throw new OwnerOsError("forbidden", "Not authorized for this Cesar-private task");
+    }
+    if (task.assignee !== "shared" && task.assignee !== input.owner) {
+      throw new OwnerOsError(
+        "forbidden",
+        `Not authorized: task assigned to ${task.assignee}`,
+      );
+    }
 
     if (input.status === "blocked") {
       if (!input.blockedReason?.trim() || !input.blockedNextAction?.trim()) {
-        throw new Error("Blocked tasks require a reason and next action.");
+        throw new OwnerOsError(
+          "validation",
+          "Blocked tasks require a reason and next action.",
+        );
       }
     }
 
     if (input.status === "done") {
       const notes = (input.evidenceNotes ?? task.evidenceNotes ?? "").trim();
       if (!notes) {
-        throw new Error(
+        throw new OwnerOsError(
+          "validation",
           task.evidenceRequired?.trim()
             ? `Completion requires evidence: ${task.evidenceRequired}`
             : "Completion requires evidence notes.",

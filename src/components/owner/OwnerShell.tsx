@@ -15,6 +15,7 @@ const PRIMARY = [
 
 const MORE = [
   { href: "/owner/inbox", label: "Inbox" },
+  { href: "/owner/knowledge", label: "Knowledge" },
   { href: "/owner/import", label: "Import" },
   { href: "/owner/settings", label: "Settings" },
 ] as const;
