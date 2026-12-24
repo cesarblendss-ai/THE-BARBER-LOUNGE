@@ -1,0 +1,22 @@
+{
+  "name": "The Barber Lounge Owner OS",
+  "short_name": "Owner OS",
+  "description": "Private Cesar and Alexis owner operations — not the public booking site.",
+  "start_url": "/owner",
+  "scope": "/owner",
+  "display": "standalone",
+  "background_color": "#f4f1fb",
+  "theme_color": "#f4f1fb",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

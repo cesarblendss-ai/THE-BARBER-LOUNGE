@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import type { ImportBatch } from "@/lib/owner-os/types";
 import type { ParsedMetricRow } from "@/lib/owner-os/store";
 
-const SAMPLE_HINT = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
+const SAMPLE = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
 2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,1,,,30
 2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,,,,30`;
 
 export function ImportPanel() {
   const router = useRouter();
-  const [csv, setCsv] = useState(SAMPLE_HINT);
+  const [csv, setCsv] = useState(SAMPLE);
   const [filename, setFilename] = useState("booksy-aggregates.csv");
   const [preview, setPreview] = useState<{
     batch: ImportBatch;
@@ -46,7 +46,7 @@ export function ImportPanel() {
       if (!res.ok) throw new Error(data.error ?? "Preview failed");
       setPreview(data);
       setMessage(
-        `Preview ready: ${data.rows.length} rows, ${data.duplicates.length} duplicates, ${data.batch.errorCount} errors`,
+        `Preview: ${data.rows.length} rows · ${data.duplicates.length} duplicates · ${data.batch.errorCount} errors`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Preview failed");
@@ -72,7 +72,7 @@ export function ImportPanel() {
       const data = (await res.json()) as { error?: string; batch?: ImportBatch };
       if (!res.ok) throw new Error(data.error ?? "Confirm failed");
       setMessage(
-        `Imported ${data.batch?.acceptedCount ?? 0} rows · skipped ${data.batch?.duplicateCount ?? 0} duplicates. Audit batch ${data.batch?.id}`,
+        `Imported ${data.batch?.acceptedCount ?? 0} · skipped ${data.batch?.duplicateCount ?? 0} duplicates · batch ${data.batch?.id}`,
       );
       setPreview(null);
     } catch (err) {
@@ -82,101 +82,116 @@ export function ImportPanel() {
     }
   }
 
-  return (
-    <div>
-      <h1 className="font-serif text-3xl text-white">Import aggregates</h1>
-      <p className="mt-2 text-sm text-white/50">
-        Manual Booksy / Dot summaries only. Empty cells = null (unknown), not zero. Idempotent on
-        date + barber_id + source. No client names or phones.
-      </p>
+  function onFile(file: File | null) {
+    if (!file) return;
+    setFilename(file.name);
+    void file.text().then(setCsv);
+  }
 
-      <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/45">
-        Template also at{" "}
-        <code className="text-[#E8D5A3]">scripts/fixtures/owner-os-metrics-sample.csv</code>. Preview
-        → review duplicates → explicit confirm. Never auto-overwrite financials.
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-4xl font-bold tracking-tight">Import</h1>
+        <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
+          Manual Booksy / Dot aggregates. Empty = null (unknown), not zero. Idempotent on date +
+          barber_id + source.
+        </p>
       </div>
 
-      <label className="mt-6 block text-xs text-white/50">
-        Filename
-        <input
-          value={filename}
-          onChange={(e) => setFilename(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
-        />
-      </label>
-
-      <label className="mt-4 block text-xs text-white/50">
-        CSV
-        <textarea
-          value={csv}
-          onChange={(e) => setCsv(e.target.value)}
-          rows={10}
-          className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 font-mono text-[11px] text-white"
-        />
-      </label>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void runPreview()}
-          className="rounded-lg border border-white/20 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-40"
-        >
-          Preview
-        </button>
-        {preview ? (
+      <div className="rounded-[28px] bg-white p-5 space-y-4">
+        <label className="block text-[15px] text-[var(--owner-muted)]">
+          File
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+            className="mt-2 block w-full text-[17px]"
+          />
+        </label>
+        <label className="block text-[15px] text-[var(--owner-muted)]">
+          Filename
+          <input
+            value={filename}
+            onChange={(e) => setFilename(e.target.value)}
+            className="mt-1 h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
+          />
+        </label>
+        <label className="block text-[15px] text-[var(--owner-muted)]">
+          CSV
+          <textarea
+            value={csv}
+            onChange={(e) => setCsv(e.target.value)}
+            rows={8}
+            className="mt-1 w-full rounded-2xl bg-[var(--owner-input)] px-3 py-3 font-mono text-[13px]"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy || preview.batch.errorCount > 0}
-            onClick={() => void confirm()}
-            className="rounded-lg bg-[#C9A86C] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#1a140c] disabled:opacity-40"
+            disabled={busy}
+            onClick={() => void runPreview()}
+            className="flex h-14 items-center justify-center rounded-2xl bg-[var(--owner-input)] px-5 text-[17px] font-semibold"
           >
-            Confirm import
+            Validate & preview
           </button>
-        ) : null}
+          {preview ? (
+            <button
+              type="button"
+              disabled={busy || preview.batch.errorCount > 0}
+              onClick={() => void confirm()}
+              className="flex h-14 items-center justify-center rounded-2xl bg-[var(--owner-accent)] px-5 text-[17px] font-semibold text-white disabled:opacity-40"
+            >
+              Confirm import
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      {message ? <p className="mt-3 text-sm text-[#E8D5A3]">{message}</p> : null}
-      {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
+      {message ? <p className="text-[17px] text-[var(--owner-accent)]">{message}</p> : null}
+      {error ? <p className="text-[17px] underline">{error}</p> : null}
 
       {preview ? (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-white/10">
+        <div className="overflow-x-auto rounded-[28px] bg-white">
           {preview.duplicates.length ? (
-            <p className="border-b border-white/10 px-3 py-2 text-xs text-amber-200">
+            <p className="border-b border-[var(--owner-border)] px-4 py-3 text-[15px] text-[var(--owner-muted-2)]">
               Duplicates (will skip): {preview.duplicates.join(", ")}
             </p>
           ) : null}
           {preview.batch.errors.length ? (
-            <p className="border-b border-white/10 px-3 py-2 text-xs text-red-300">
+            <p className="border-b border-[var(--owner-border)] px-4 py-3 text-[15px] text-red-700">
               {preview.batch.errors.join(" · ")}
             </p>
           ) : null}
-          <table className="min-w-full text-left text-[11px] text-white/70">
-            <thead className="bg-white/5 text-white/40">
+          <table className="min-w-full text-left text-[15px]">
+            <thead className="text-[var(--owner-muted)]">
               <tr>
-                <th className="px-3 py-2">Date</th>
-                <th className="px-3 py-2">Barber</th>
-                <th className="px-3 py-2">Source</th>
-                <th className="px-3 py-2">Done</th>
-                <th className="px-3 py-2">Offers</th>
-                <th className="px-3 py-2">Rebooks</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Barber</th>
+                <th className="px-4 py-3">Source</th>
+                <th className="px-4 py-3">Done</th>
+                <th className="px-4 py-3">Offers</th>
+                <th className="px-4 py-3">Rebooks</th>
               </tr>
             </thead>
             <tbody>
               {preview.rows.map((r, i) => (
-                <tr key={`${r.date}-${r.barberId}-${i}`} className="border-t border-white/5">
-                  <td className="px-3 py-2">{r.date}</td>
-                  <td className="px-3 py-2">{r.barberId}</td>
-                  <td className="px-3 py-2">{r.source}</td>
-                  <td className="px-3 py-2">{r.eligibleCompletedVisits ?? "—"}</td>
-                  <td className="px-3 py-2">{r.rebookingOffers ?? "—"}</td>
-                  <td className="px-3 py-2">{r.confirmedImmediateNextVisits ?? "—"}</td>
+                <tr key={`${r.date}-${r.barberId}-${i}`} className="border-t border-[var(--owner-border)]">
+                  <td className="px-4 py-3">{r.date}</td>
+                  <td className="px-4 py-3">{r.barberId}</td>
+                  <td className="px-4 py-3">{r.source}</td>
+                  <td className="px-4 py-3">{r.eligibleCompletedVisits ?? "—"}</td>
+                  <td className="px-4 py-3">{r.rebookingOffers ?? "—"}</td>
+                  <td className="px-4 py-3">{r.confirmedImmediateNextVisits ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : null}
+
+      <p className="text-[15px] text-[var(--owner-muted)]">
+        Template: <code>scripts/fixtures/owner-os-metrics-sample.csv</code>
+      </p>
     </div>
   );
 }

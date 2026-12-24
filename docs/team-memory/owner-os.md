@@ -2,82 +2,62 @@
 
 **Last verified:** 2026-12-24 (America/Los_Angeles)
 
-Private owner operating system for Monday Dec 28 launch. **Not** the public site, booking, or Mud Worx.
+Private owner operating system for Monday Dec 28. **Not** the public site, booking, or a Mud Worx rebuild — UI patterns adapted from Mud Worx CRM (`9465096`).
 
 ## Status
 
 | Item | State |
 |------|--------|
-| Code branch | `cursor/owner-os-monday-c298` |
-| Production deploy | **Not deployed** — local / preview only until Cesar approves |
-| Data store | JSON under `data/owner-os/` (demo vs live). No production DB mutations |
-| Auth | `OWNER_CESAR_KEY` + `OWNER_ALEXIS_KEY` + optional `OWNER_OS_SIGNING_SECRET` |
-| Demo mode | `OWNER_OS_USE_DEMO=1` → `data/owner-os/demo/store.json` with `[DEMO]` labels |
+| Branch / PR | `cursor/owner-os-monday-c298` · [#40](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/40) |
+| Checkpoint before Mud UI refactor | `f7ef745` |
+| Production deploy | **Blocked** — no magic-link / verified email-SMS channel yet |
+| Demo mode | `OWNER_OS_USE_DEMO=1` outside production → role picker, no password |
+| Data | JSON under `data/owner-os/` (gitignored). Demo isolated |
 
-## Local preview (phones + desktop)
+## Auth
 
-1. Copy env names into `.env.local` (never commit values):
+| Mode | How |
+|------|-----|
+| **Local DEMO** | Centered card → Cesar or Alexis → **Open workspace**. No password. DEMO badge. 12h httpOnly cookie. |
+| **Real owners** | **Not ready.** Need expiring single-use links (or verified equivalent). Old `OWNER_CESAR_KEY` / `OWNER_ALEXIS_KEY` fields are **rejected**. |
+
+Do **not** have Alexis Add to Home Screen until real auth is connected and deploy is approved.
+
+## Local preview
 
 ```bash
-OWNER_CESAR_KEY=<cesar-only-secret>
-OWNER_ALEXIS_KEY=<alexis-only-secret>
-OWNER_OS_SIGNING_SECRET=<random-long-string>
+# .env.local
 OWNER_OS_USE_DEMO=1
-```
+OWNER_OS_SIGNING_SECRET=<random>
+# optional: OWNER_OS_SESSION_HOURS=12
 
-2. From repo root:
-
-```bash
 npm run dev
+# open http://localhost:3000/owner/login  (or :3001 if that port is in use)
 ```
 
-3. Open **http://localhost:3000/owner/login** on the same Wi‑Fi (or tunnel with a private ngrok/Cloudflare tunnel — do not put Owner OS on a public indexable URL without auth keys set).
+Routes: `/owner` · `/owner/performance` · `/owner/pipelines` · `/owner/import`
 
-4. Sign in as Cesar or Alexis with the matching key. Routes:
-   - `/owner` — Today / overdue / week / next due
-   - `/owner/performance` — weekly scorecard (null ≠ 0)
-   - `/owner/import` — CSV preview → confirm
-   - `/owner/pipelines` — content + recruiting (no auto-messages)
+## Mud Worx UI patterns used
 
-5. Mobile: use Chrome/Safari at **390px** width; sign out when done. Cookie is httpOnly.
+- Background `#f4f1fb`, accent `#6d4dff`, white cards ~28px radius
+- Desktop 240px left rail · mobile header + bottom tabs + More
+- Purple priority card on Today · list cards not tables
 
-## Booksy aggregates
+## Booksy CSV
 
-- **Do not** store Booksy Biz passwords or invent an API login.
-- Dot (or owners) can paste **aggregate** exports once column semantics are verified.
-- Sample template: `scripts/fixtures/owner-os-metrics-sample.csv`
-- Import UI: paste CSV → Preview → review duplicates/errors → Confirm
-- Idempotency: `date + barber_id + source` (or stable metric id)
-- Unknown metrics = empty/`null`/`?` in CSV → stored as `null`, never coerced to `0`
-- No client names, phones, or emails in this dashboard
-
-### Metric formulas
-
-| Metric | Formula |
-|--------|---------|
-| Rebook % | confirmed immediate next visits / eligible completed visits |
-| Offer % | rebooking offers / eligible completed visits |
-| Actual retention (pilot) | first-time cohort returned within 30 days / matured cohort only |
-| Completed | excludes cancellations and no-shows |
-
-## Role split
-
-- **Alexis:** ops, retention coaching, floor, opener/backup, barber check-ins
-- **Cesar:** growth, content, Google photos, funnels, recruiting, towels/laundry, dashboard upkeep
-- **Shared:** Sunday review, approvals, verified finance aggregates, Mon/Tue executive time
-- **Cesar-private tasks** (`cesarPrivate`) never appear on Alexis screens (e.g. personal rent follow-ups)
+Template: `scripts/fixtures/owner-os-metrics-sample.csv`  
+Import: file/paste → preview → duplicates → confirm. Null ≠ 0.
 
 ## Tests
 
 ```bash
-OWNER_CESAR_KEY=test-cesar OWNER_ALEXIS_KEY=test-alexis OWNER_OS_USE_DEMO=1 npm run test:owner-os
+OWNER_OS_USE_DEMO=1 OWNER_OS_SIGNING_SECRET=test npm run test:owner-os
 ```
 
-## Next human steps (Dec 28)
+## Next human steps
 
-1. Set real owner keys in local `.env.local` (and later Vercel **Preview** only if approved)
-2. Walk Alexis through login + Today checklist on phone
-3. Confirm roster with both owners (Cesar, Alexis, Sebas, Rami, Sunny, Lou)
-4. Ask Dot for one verified aggregate export; import via `/owner/import`
-5. Do **not** mark unfinished coaching/finance work complete
-6. No production deploy / paid subs / outbound customer messages without Cesar approval
+1. Keep rehearsal on local DEMO only through Dec 28 if needed
+2. Choose email or SMS channel for Cesar/Alexis magic links before any prod deploy
+3. Confirm roster with both owners
+4. Dot verifies one aggregate export semantics
+5. After auth + approve: Alexis → `/owner` → Share → Add to Home Screen (manifest standalone; SW does not cache `/owner` or `/api/owner`)

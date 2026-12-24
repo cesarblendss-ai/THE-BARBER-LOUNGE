@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
+  AUTH_BLOCKER_MESSAGE,
   clearOwnerSessionCookie,
   getOwnerFromRequest,
-  ownerKeysConfigured,
+  isOwnerOsDemoMode,
+  realOwnerAuthReady,
   setOwnerSessionCookie,
   unauthorizedOwnerResponse,
-  verifyOwnerPassword,
 } from "@/lib/owner-os/auth";
 import type { OwnerId } from "@/lib/owner-os/types";
 
@@ -14,46 +15,61 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const owner = getOwnerFromRequest(request);
-  const keys = ownerKeysConfigured();
   return NextResponse.json({
     owner,
-    keysConfigured: keys,
-    demoMode: process.env.OWNER_OS_USE_DEMO === "1" || process.env.OWNER_OS_USE_DEMO === "true",
+    demoMode: isOwnerOsDemoMode(),
+    realAuthReady: realOwnerAuthReady(),
+    authBlocker: realOwnerAuthReady() || isOwnerOsDemoMode() ? null : AUTH_BLOCKER_MESSAGE,
   });
 }
 
 export async function POST(request: NextRequest) {
-  let body: { owner?: string; key?: string };
+  let body: { owner?: string; key?: string; demo?: boolean };
   try {
-    body = (await request.json()) as { owner?: string; key?: string };
+    body = (await request.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
   const owner = body.owner?.trim() as OwnerId | undefined;
-  const key = body.key?.trim() ?? "";
   if (owner !== "cesar" && owner !== "alexis") {
     return NextResponse.json({ error: "Choose Cesar or Alexis." }, { status: 400 });
   }
 
-  const keys = ownerKeysConfigured();
-  if (!keys[owner]) {
+  // Old owner-key path is retired — reject any key attempts.
+  if (body.key != null && String(body.key).length > 0) {
+    return NextResponse.json(
+      { error: "Owner keys are no longer accepted. Use demo role sign-in or a magic link." },
+      { status: 401 },
+    );
+  }
+
+  if (isOwnerOsDemoMode()) {
+    const response = NextResponse.json({
+      ok: true,
+      owner,
+      demoMode: true,
+      note: "DEMO session — isolated sample data only",
+    });
+    setOwnerSessionCookie(response, owner);
+    return response;
+  }
+
+  if (!realOwnerAuthReady()) {
     return NextResponse.json(
       {
-        error:
-          "Owner key not configured. Set OWNER_CESAR_KEY / OWNER_ALEXIS_KEY in .env.local (never commit values).",
+        error: AUTH_BLOCKER_MESSAGE,
+        blocker: true,
       },
       { status: 503 },
     );
   }
 
-  if (!verifyOwnerPassword(owner, key)) {
-    return NextResponse.json({ error: "Invalid owner key." }, { status: 401 });
-  }
-
-  const response = NextResponse.json({ ok: true, owner });
-  setOwnerSessionCookie(response, owner);
-  return response;
+  // Magic-link redeem path will land here once email/SMS channel is verified.
+  return NextResponse.json(
+    { error: "Magic link redeem is not implemented yet.", blocker: true },
+    { status: 501 },
+  );
 }
 
 export async function DELETE(request: NextRequest) {

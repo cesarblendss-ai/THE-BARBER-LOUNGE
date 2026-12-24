@@ -6,31 +6,40 @@ import { NextResponse } from "next/server";
 import type { OwnerId } from "@/lib/owner-os/types";
 
 export const OWNER_SESSION_COOKIE = "tbl_owner_session";
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 14;
 
-function ownerKeyEnv(owner: OwnerId): string | null {
-  if (owner === "cesar") return process.env.OWNER_CESAR_KEY?.trim() || null;
-  return process.env.OWNER_ALEXIS_KEY?.trim() || null;
+/** Match Mud Worx CRM session length (12 hours). Override with OWNER_OS_SESSION_HOURS. */
+export function sessionMaxAgeSeconds(): number {
+  const hours = Number(process.env.OWNER_OS_SESSION_HOURS ?? "12");
+  if (!Number.isFinite(hours) || hours <= 0) return 60 * 60 * 12;
+  return Math.floor(hours * 60 * 60);
 }
 
-export function ownerKeysConfigured(): { cesar: boolean; alexis: boolean } {
-  return {
-    cesar: Boolean(ownerKeyEnv("cesar")),
-    alexis: Boolean(ownerKeyEnv("alexis")),
-  };
+export function isOwnerOsDemoMode(): boolean {
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV === "production") {
+    return false;
+  }
+  return process.env.OWNER_OS_USE_DEMO === "1" || process.env.OWNER_OS_USE_DEMO === "true";
+}
+
+/** Real passwordless links are not wired yet — production owner access is blocked. */
+export function realOwnerAuthReady(): boolean {
+  return (
+    process.env.OWNER_OS_MAGIC_LINK_ENABLED === "1" ||
+    process.env.OWNER_OS_MAGIC_LINK_ENABLED === "true"
+  );
 }
 
 function signingSecret(): string {
   return (
     process.env.OWNER_OS_SIGNING_SECRET?.trim() ||
-    process.env.OWNER_CESAR_KEY?.trim() ||
-    process.env.OWNER_ALEXIS_KEY?.trim() ||
-    "tbl-owner-os-dev-only-not-for-prod"
+    (isOwnerOsDemoMode() ? "tbl-owner-os-demo-signing" : "")
   );
 }
 
 function sign(payload: string): string {
-  return createHmac("sha256", signingSecret()).update(payload).digest("hex");
+  const secret = signingSecret();
+  if (!secret) return "";
+  return createHmac("sha256", secret).update(payload).digest("hex");
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -40,15 +49,9 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ba, bb);
 }
 
-export function verifyOwnerPassword(owner: OwnerId, password: string): boolean {
-  const required = ownerKeyEnv(owner);
-  if (!required) return false;
-  return safeEqual(password.trim(), required);
-}
-
 export function createOwnerSessionToken(owner: OwnerId): string {
-  const issuedAt = Date.now().toString(36);
-  const payload = `${owner}.${issuedAt}`;
+  const issuedAtMs = Date.now();
+  const payload = `${owner}.${issuedAtMs.toString(36)}`;
   return `${payload}.${sign(payload)}`;
 }
 
@@ -56,10 +59,15 @@ export function parseOwnerSessionToken(token: string | null | undefined): OwnerI
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
-  const [owner, issuedAt, sig] = parts;
+  const [owner, issuedAt36, sig] = parts;
   if (owner !== "cesar" && owner !== "alexis") return null;
-  const payload = `${owner}.${issuedAt}`;
-  if (!safeEqual(sig, sign(payload))) return null;
+  if (!signingSecret()) return null;
+  const payload = `${owner}.${issuedAt36}`;
+  if (!sig || !safeEqual(sig, sign(payload))) return null;
+  const issuedAtMs = parseInt(issuedAt36, 36);
+  if (!Number.isFinite(issuedAtMs)) return null;
+  const ageMs = Date.now() - issuedAtMs;
+  if (ageMs < 0 || ageMs > sessionMaxAgeSeconds() * 1000) return null;
   return owner;
 }
 
@@ -77,7 +85,7 @@ export function setOwnerSessionCookie(response: NextResponse, owner: OwnerId): v
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: COOKIE_MAX_AGE,
+    maxAge: sessionMaxAgeSeconds(),
   });
 }
 
@@ -93,6 +101,5 @@ export function unauthorizedOwnerResponse(): NextResponse {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
 
-export function requireOwner(request: NextRequest): OwnerId | null {
-  return getOwnerFromRequest(request);
-}
+export const AUTH_BLOCKER_MESSAGE =
+  "Real owner sign-in is not connected yet. Passwordless single-use links (email/SMS) are required before production or iPhone install. Local preview only works with OWNER_OS_USE_DEMO=1 outside production.";

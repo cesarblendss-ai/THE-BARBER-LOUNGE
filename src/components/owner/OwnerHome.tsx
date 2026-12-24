@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { TaskCard } from "@/components/owner/TaskCard";
 import type { OwnerId, OwnerTask } from "@/lib/owner-os/types";
@@ -21,22 +22,32 @@ type Payload = {
   home: HomeBundle;
 };
 
-function Section({
+function Checklist({
   title,
-  count,
-  children,
+  empty,
+  tasks,
+  onUpdated,
 }: {
   title: string;
-  count: number;
-  children: React.ReactNode;
+  empty: string;
+  tasks: OwnerTask[];
+  onUpdated: () => void;
 }) {
   return (
-    <section className="mt-8">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-serif text-xl text-white">{title}</h2>
-        <span className="text-xs text-white/40">{count}</span>
+    <section>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h2 className="text-xl font-bold">{title}</h2>
+        <span className="text-[15px] text-[var(--owner-muted)]">{tasks.length}</span>
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="space-y-3">
+        {tasks.length === 0 ? (
+          <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
+            {empty}
+          </p>
+        ) : (
+          tasks.map((t) => <TaskCard key={t.id} task={t} onUpdated={onUpdated} />)
+        )}
+      </div>
     </section>
   );
 }
@@ -64,90 +75,82 @@ export function OwnerHome() {
     void load();
   }, [load]);
 
-  async function signOut() {
-    await fetch("/api/owner/auth", { method: "DELETE" });
-    router.replace("/owner/login");
-    router.refresh();
-  }
+  if (error) return <p className="text-[17px] underline">{error}</p>;
+  if (!data) return <p className="text-[17px] text-[var(--owner-muted)]">Loading today…</p>;
 
-  if (error) {
-    return <p className="text-sm text-red-300">{error}</p>;
-  }
-
-  if (!data) {
-    return <p className="text-sm text-white/50">Loading today…</p>;
-  }
-
-  const empty = (label: string) => (
-    <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-sm text-white/40">
-      {label}
-    </p>
-  );
+  const pendingCount = data.home.overdue.length + data.home.today.length;
+  const focus =
+    data.owner === "cesar"
+      ? "Marketing, content, recruiting, systems, towels, private owner work."
+      : "Opening/closing, floor standards, coaching, retention, rebooking.";
 
   return (
-    <div>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl text-white">Today</h1>
-          <p className="mt-1 text-sm text-white/50">
-            {data.owner === "cesar" ? "Growth · content · recruiting · systems" : "Ops · retention · floor"}
-            {data.isDemo ? " · DEMO DATA" : ""}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="text-[11px] font-semibold uppercase tracking-wider text-white/45 hover:text-white"
-        >
-          Sign out
-        </button>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-4xl font-bold tracking-tight">Today</h1>
+        <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
+          Work the list from the top. {focus}
+        </p>
       </div>
 
       {data.isDemo ? (
-        <div className="mt-4 rounded-xl border border-[#C9A86C]/35 bg-[#C9A86C]/10 px-4 py-3 text-sm text-[#E8D5A3]">
-          Demo mode — sample tasks and metrics only. Not production shop data.
-        </div>
+        <p className="rounded-2xl bg-[var(--owner-soft)] px-4 py-3 text-[15px] text-[var(--owner-accent)]">
+          DEMO — sample tasks only. Not production shop data.
+        </p>
       ) : null}
 
-      <Section title="Overdue" count={data.home.overdue.length}>
-        {data.home.overdue.length
-          ? data.home.overdue.map((t) => <TaskCard key={t.id} task={t} onUpdated={() => void load()} />)
-          : empty("Nothing overdue")}
-      </Section>
+      <section className="rounded-[28px] bg-[var(--owner-accent)] p-5 text-white">
+        <p className="text-[17px] text-white/80">Priority</p>
+        <p className="mt-2 text-4xl font-bold tracking-tight">{pendingCount}</p>
+        <p className="mt-2 text-[17px] text-white/90">
+          {pendingCount === 1
+            ? "1 pending or overdue responsibility"
+            : `${pendingCount} pending or overdue responsibilities`}
+        </p>
+        <Link
+          href="/owner/performance"
+          className="mt-5 flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-accent-deep)] text-[17px] font-semibold text-white"
+        >
+          Open performance
+        </Link>
+      </section>
 
-      <Section title="Due today" count={data.home.today.length}>
-        {data.home.today.length
-          ? data.home.today.map((t) => <TaskCard key={t.id} task={t} onUpdated={() => void load()} />)
-          : empty("No open items due today")}
-      </Section>
-
-      <Section title="Blocked" count={data.home.blocked.length}>
-        {data.home.blocked.length
-          ? data.home.blocked.map((t) => <TaskCard key={t.id} task={t} onUpdated={() => void load()} />)
-          : empty("No blocked items")}
-      </Section>
-
-      <Section title="Next due" count={data.home.nextDue.length}>
-        {data.home.nextDue.length
-          ? data.home.nextDue.map((t) => <TaskCard key={t.id} task={t} onUpdated={() => void load()} />)
-          : empty("No upcoming due items")}
-      </Section>
-
-      <Section title="Week to date (open)" count={data.home.weekToDateOpen.length}>
-        {data.home.weekToDateOpen.length
-          ? data.home.weekToDateOpen.map((t) => (
-              <TaskCard key={t.id} task={t} onUpdated={() => void load()} />
-            ))
-          : empty("No open week items")}
-      </Section>
-
-      <Section title="Done this week" count={data.home.doneThisWeek.length}>
-        {data.home.doneThisWeek.length
-          ? data.home.doneThisWeek.map((t) => (
-              <TaskCard key={t.id} task={t} onUpdated={() => void load()} />
-            ))
-          : empty("Nothing completed this week yet")}
-      </Section>
+      <Checklist
+        title="Overdue"
+        empty="Nothing overdue."
+        tasks={data.home.overdue}
+        onUpdated={() => void load()}
+      />
+      <Checklist
+        title="Today's responsibilities"
+        empty="No open items due today."
+        tasks={data.home.today}
+        onUpdated={() => void load()}
+      />
+      <Checklist
+        title="Blocked"
+        empty="No blocked items."
+        tasks={data.home.blocked}
+        onUpdated={() => void load()}
+      />
+      <Checklist
+        title="Upcoming deadlines"
+        empty="No upcoming due items."
+        tasks={data.home.nextDue}
+        onUpdated={() => void load()}
+      />
+      <Checklist
+        title="Weekly owner commitments"
+        empty="No open week items."
+        tasks={data.home.weekToDateOpen}
+        onUpdated={() => void load()}
+      />
+      <Checklist
+        title="Done this week"
+        empty="Nothing completed this week yet."
+        tasks={data.home.doneThisWeek}
+        onUpdated={() => void load()}
+      />
     </div>
   );
 }

@@ -9,12 +9,13 @@ type Props = {
   onUpdated: () => void;
 };
 
-const STATUS_LABEL: Record<TaskStatus, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  blocked: "Blocked",
-  done: "Done",
-};
+function statusLabel(task: OwnerTask, overdue: boolean): string {
+  if (task.status === "done") return "Done";
+  if (task.status === "blocked") return "Blocked";
+  if (overdue) return "Overdue";
+  if (task.status === "in_progress") return "Open";
+  return "Open";
+}
 
 export function TaskCard({ task, onUpdated }: Props) {
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,11 @@ export function TaskCard({ task, onUpdated }: Props) {
   const [blockedNextAction, setBlockedNextAction] = useState("");
   const [evidence, setEvidence] = useState(task.evidenceNotes ?? "");
   const [expanded, setExpanded] = useState(false);
+
+  const overdue =
+    task.status !== "done" &&
+    Boolean(task.dueAt) &&
+    new Date(task.dueAt!).getTime() < Date.now();
 
   async function patch(status: TaskStatus, extra: Record<string, string> = {}) {
     setBusy(true);
@@ -58,53 +64,53 @@ export function TaskCard({ task, onUpdated }: Props) {
         hour: "numeric",
         minute: "2-digit",
       })
-    : "No due time";
+    : "No due date";
+
+  const side = statusLabel(task, overdue);
 
   return (
-    <article className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
-            {task.assignee} · {task.category} · {task.recurrence}
-          </p>
-          <h3 className="mt-1 font-medium leading-snug text-white">{task.title}</h3>
-          <p className="mt-1 text-xs text-white/45">
-            Due {due} · {STATUS_LABEL[task.status]}
+    <article className="rounded-3xl bg-white px-4 py-4">
+      <div className="flex items-start gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--owner-soft)] text-xs font-bold text-[var(--owner-accent)]">
+          {side.slice(0, 4)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold text-[var(--owner-text)]">{task.title}</p>
+          <p className="mt-1 text-[17px] text-[var(--owner-muted)]">
+            {task.assignee} · due {due}
             {task.verifiedBy ? ` · verified ${task.verifiedBy}` : ""}
           </p>
+          {task.status === "blocked" && task.blockedReason ? (
+            <p className="mt-2 text-[15px] text-[var(--owner-muted-2)]">
+              Blocked: {task.blockedReason} → {task.blockedNextAction}
+            </p>
+          ) : null}
+          {task.status === "done" && task.completedAt ? (
+            <p className="mt-2 text-[15px] text-[var(--owner-muted)]">
+              Done{" "}
+              {new Date(task.completedAt).toLocaleString("en-US", {
+                timeZone: "America/Los_Angeles",
+              })}
+              {task.evidenceNotes ? ` · ${task.evidenceNotes}` : ""}
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="shrink-0 text-[11px] uppercase tracking-wider text-[#C9A86C]/80"
+          className="text-[15px] font-medium text-[var(--owner-accent)]"
         >
           {expanded ? "Less" : "More"}
         </button>
       </div>
 
-      {task.status === "blocked" && task.blockedReason ? (
-        <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-          Blocked: {task.blockedReason} → next: {task.blockedNextAction}
-        </p>
-      ) : null}
-
       {task.status !== "done" ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {task.status === "open" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void patch("in_progress")}
-              className="rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/80 disabled:opacity-40"
-            >
-              Start
-            </button>
-          ) : null}
           <button
             type="button"
             disabled={busy}
             onClick={() => void patch("done")}
-            className="rounded-md bg-[#C9A86C] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#1a140c] disabled:opacity-40"
+            className="flex h-12 min-w-[7rem] items-center justify-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white hover:bg-[var(--owner-accent-hover)] disabled:opacity-40"
           >
             Done
           </button>
@@ -112,7 +118,7 @@ export function TaskCard({ task, onUpdated }: Props) {
             type="button"
             disabled={busy}
             onClick={() => setShowBlock((v) => !v)}
-            className="rounded-md border border-amber-500/40 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200 disabled:opacity-40"
+            className="flex h-12 items-center justify-center rounded-2xl bg-[var(--owner-input)] px-4 text-[17px] font-semibold text-[var(--owner-text)]"
           >
             Block
           </button>
@@ -120,26 +126,24 @@ export function TaskCard({ task, onUpdated }: Props) {
       ) : null}
 
       {showBlock ? (
-        <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+        <div className="mt-3 space-y-2 border-t border-[var(--owner-border)] pt-3">
           <input
             value={blockedReason}
             onChange={(e) => setBlockedReason(e.target.value)}
             placeholder="Blocked reason (required)"
-            className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
+            className="h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
           />
           <input
             value={blockedNextAction}
             onChange={(e) => setBlockedNextAction(e.target.value)}
             placeholder="Next action (required)"
-            className="w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
+            className="h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
           />
           <button
             type="button"
             disabled={busy}
-            onClick={() =>
-              void patch("blocked", { blockedReason, blockedNextAction })
-            }
-            className="rounded-md bg-amber-500/90 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-black"
+            onClick={() => void patch("blocked", { blockedReason, blockedNextAction })}
+            className="flex h-12 w-full items-center justify-center rounded-2xl bg-[var(--owner-accent)] text-[17px] font-semibold text-white"
           >
             Save blocked
           </button>
@@ -147,14 +151,14 @@ export function TaskCard({ task, onUpdated }: Props) {
       ) : null}
 
       {expanded ? (
-        <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
-          <label className="block text-xs text-white/50">
+        <div className="mt-3 space-y-2 border-t border-[var(--owner-border)] pt-3">
+          <label className="block text-[15px] text-[var(--owner-muted)]">
             Evidence / notes
             <textarea
               value={evidence}
               onChange={(e) => setEvidence(e.target.value)}
               rows={2}
-              className="mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
+              className="mt-1 w-full rounded-2xl bg-[var(--owner-input)] px-3 py-2 text-[17px]"
             />
           </label>
           {task.status !== "done" ? (
@@ -162,12 +166,12 @@ export function TaskCard({ task, onUpdated }: Props) {
               type="button"
               disabled={busy}
               onClick={() => void patch(task.status)}
-              className="text-[11px] uppercase tracking-wider text-[#E8D5A3]"
+              className="text-[15px] font-medium text-[var(--owner-accent)]"
             >
               Save notes
             </button>
           ) : null}
-          <ul className="space-y-1 text-[11px] text-white/40">
+          <ul className="space-y-1 text-[13px] text-[var(--owner-muted)]">
             {task.history
               .slice()
               .reverse()
@@ -183,7 +187,7 @@ export function TaskCard({ task, onUpdated }: Props) {
         </div>
       ) : null}
 
-      {error ? <p className="mt-2 text-xs text-red-300">{error}</p> : null}
+      {error ? <p className="mt-2 text-[15px] text-red-700 underline">{error}</p> : null}
     </article>
   );
 }

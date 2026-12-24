@@ -5,21 +5,21 @@ import { useRouter } from "next/navigation";
 
 import type { ContentItem, ContentStage, RecruitLead, RecruitStage } from "@/lib/owner-os/types";
 
-const CONTENT_STAGES: ContentStage[] = [
-  "idea",
-  "footage_received",
-  "edit",
-  "approved",
-  "scheduled",
-  "published",
+const CONTENT_STAGES: { value: ContentStage; label: string }[] = [
+  { value: "idea", label: "Idea" },
+  { value: "footage_received", label: "Recorded" },
+  { value: "edit", label: "Editing" },
+  { value: "approved", label: "Approved" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "published", label: "Published" },
 ];
 
-const RECRUIT_STAGES: RecruitStage[] = [
-  "lead",
-  "contacted",
-  "interview",
-  "fit_confirmed",
-  "agreement",
+const RECRUIT_STAGES: { value: RecruitStage; label: string }[] = [
+  { value: "lead", label: "Prospect" },
+  { value: "contacted", label: "Contacted" },
+  { value: "interview", label: "Interview" },
+  { value: "fit_confirmed", label: "Qualified" },
+  { value: "agreement", label: "Agreement" },
 ];
 
 type Payload = {
@@ -31,6 +31,7 @@ type Payload = {
 
 export function PipelinesPanel() {
   const router = useRouter();
+  const [tab, setTab] = useState<"content" | "recruit">("content");
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -61,126 +62,136 @@ export function PipelinesPanel() {
   }
 
   async function create(kind: "content" | "recruit") {
-    const body =
-      kind === "content"
-        ? { kind, title }
-        : { kind, name };
     await fetch("/api/owner/pipelines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(kind === "content" ? { kind, title } : { kind, name }),
     });
     setTitle("");
     setName("");
     await load();
   }
 
-  if (error) return <p className="text-sm text-red-300">{error}</p>;
-  if (!data) return <p className="text-sm text-white/50">Loading pipelines…</p>;
+  if (error) return <p className="text-[17px] underline">{error}</p>;
+  if (!data) return <p className="text-[17px] text-[var(--owner-muted)]">Loading pipelines…</p>;
 
   return (
-    <div>
-      <h1 className="font-serif text-3xl text-white">Pipelines</h1>
-      <p className="mt-1 text-sm text-white/50">
-        Content + recruiting · no auto-messages · no fake social metrics
-        {data.isDemo ? " · DEMO" : ""}
-      </p>
-
-      <section className="mt-8">
-        <h2 className="font-serif text-xl text-white">Content</h2>
-        <p className="mt-1 text-xs text-white/40">
-          idea → footage → edit → approved → scheduled → published (+ inquiry/booking when known)
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-4xl font-bold tracking-tight">Pipelines</h1>
+        <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
+          Content + recruiting · no auto-messages
+          {data.isDemo ? " · DEMO" : ""}
         </p>
-        <div className="mt-3 flex gap-2">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="New idea title"
-            className="flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
-          />
+      </div>
+
+      <div className="flex rounded-2xl bg-white p-1">
+        {(["content", "recruit"] as const).map((id) => (
           <button
+            key={id}
             type="button"
-            onClick={() => void create("content")}
-            className="rounded-lg bg-[#C9A86C] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#1a140c]"
+            onClick={() => setTab(id)}
+            className={`flex h-12 flex-1 items-center justify-center rounded-xl text-[17px] font-semibold ${
+              tab === id
+                ? "bg-[var(--owner-soft)] text-[var(--owner-accent)]"
+                : "text-[var(--owner-muted)]"
+            }`}
           >
-            Add
+            {id === "content" ? "Content" : "Recruitment"}
           </button>
-        </div>
-        <div className="mt-4 space-y-3">
+        ))}
+      </div>
+
+      {tab === "content" ? (
+        <section className="space-y-3">
+          <div className="flex gap-2">
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="New idea title"
+              className="h-12 flex-1 rounded-2xl bg-white px-3 text-[17px]"
+            />
+            <button
+              type="button"
+              onClick={() => void create("content")}
+              className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white"
+            >
+              Add
+            </button>
+          </div>
           {data.content.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-sm text-white/40">
-              No content items yet
+            <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
+              No content items yet.
             </p>
           ) : (
             data.content.map((c) => (
-              <article key={c.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                <p className="font-medium text-white">{c.title}</p>
-                <p className="mt-1 text-[11px] text-white/40">
+              <article key={c.id} className="rounded-[28px] bg-white p-4">
+                <p className="text-lg font-semibold">{c.title}</p>
+                <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
                   {c.source} · inquiries {c.inquiryCount ?? "—"} · bookings {c.bookingCount ?? "—"}
+                  {c.nextFollowUpAt
+                    ? ` · follow-up ${new Date(c.nextFollowUpAt).toLocaleDateString()}`
+                    : ""}
                 </p>
                 <select
                   value={c.stage}
                   onChange={(e) => void patch("content", c.id, e.target.value)}
-                  className="mt-2 rounded-md border border-white/15 bg-black/50 px-2 py-1.5 text-xs text-white"
+                  className="mt-3 h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
                 >
                   {CONTENT_STAGES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
+                    <option key={s.value} value={s.value}>
+                      {s.label}
                     </option>
                   ))}
                 </select>
               </article>
             ))
           )}
-        </div>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="font-serif text-xl text-white">Recruiting</h2>
-        <p className="mt-1 text-xs text-white/40">
-          lead → contacted → interview → fit confirmed → agreement · outreach is log-only
-        </p>
-        <div className="mt-3 flex gap-2">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Lead name"
-            className="flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white"
-          />
-          <button
-            type="button"
-            onClick={() => void create("recruit")}
-            className="rounded-lg bg-[#C9A86C] px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#1a140c]"
-          >
-            Add
-          </button>
-        </div>
-        <div className="mt-4 space-y-3">
+        </section>
+      ) : (
+        <section className="space-y-3">
+          <div className="flex gap-2">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Prospect name"
+              className="h-12 flex-1 rounded-2xl bg-white px-3 text-[17px]"
+            />
+            <button
+              type="button"
+              onClick={() => void create("recruit")}
+              className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[17px] font-semibold text-white"
+            >
+              Add
+            </button>
+          </div>
           {data.recruits.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-sm text-white/40">
-              No recruiting leads yet
+            <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
+              No recruiting leads yet.
             </p>
           ) : (
             data.recruits.map((r) => (
-              <article key={r.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                <p className="font-medium text-white">{r.name}</p>
-                {r.notes ? <p className="mt-1 text-xs text-white/45">{r.notes}</p> : null}
+              <article key={r.id} className="rounded-[28px] bg-white p-4">
+                <p className="text-lg font-semibold">{r.name}</p>
+                {r.notes ? (
+                  <p className="mt-1 text-[15px] text-[var(--owner-muted)]">{r.notes}</p>
+                ) : null}
                 <select
                   value={r.stage}
                   onChange={(e) => void patch("recruit", r.id, e.target.value)}
-                  className="mt-2 rounded-md border border-white/15 bg-black/50 px-2 py-1.5 text-xs text-white"
+                  className="mt-3 h-12 w-full rounded-2xl bg-[var(--owner-input)] px-3 text-[17px]"
                 >
                   {RECRUIT_STAGES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
+                    <option key={s.value} value={s.value}>
+                      {s.label}
                     </option>
                   ))}
                 </select>
               </article>
             ))
           )}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
