@@ -178,8 +178,14 @@ export function PerformanceBoard() {
                   ) : null}
                   <div className="flex flex-wrap gap-2">
                     <Link
-                      href={`/owner/assistant?q=${encodeURIComponent(`How is ${row.barber.shortName} this week on products, rebooks, and videos?`)}`}
+                      href={`/owner/performance/${row.barber.id}`}
                       className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[15px] font-semibold text-white"
+                    >
+                      Open profile
+                    </Link>
+                    <Link
+                      href={`/owner/assistant?q=${encodeURIComponent(`How is ${row.barber.shortName} this week on products, rebooks, and videos?`)}`}
+                      className="flex h-12 items-center rounded-2xl bg-[var(--owner-soft)] px-4 text-[15px] font-semibold text-[var(--owner-accent)]"
                     >
                       Ask AI
                     </Link>

@@ -188,9 +188,28 @@ export function ImportPanel() {
         </div>
       ) : null}
 
-      <p className="text-[15px] text-[var(--owner-muted)]">
-        Template: <code>scripts/fixtures/owner-os-metrics-sample.csv</code>
-      </p>
+      <section className="rounded-[28px] bg-white p-5 space-y-2 text-[15px] text-[var(--owner-muted)]">
+        <h2 className="text-xl font-bold text-[var(--owner-text)]">Data dictionary</h2>
+        <p>
+          <strong>eligible_completed_visits</strong> — attended visits; exclude cancel/no-show.
+        </p>
+        <p>
+          <strong>confirmed_immediate_next_visits</strong> — clients rebooked (before leaving). Not
+          retention.
+        </p>
+        <p>
+          <strong>products_sold</strong> / <strong>content_posted</strong> (videos) — counts; empty =
+          null (unknown), <code>0</code> = actual zero.
+        </p>
+        <p>
+          <strong>first_time_* + return_window_days</strong> — mature cohort retention only. Missing
+          cohort → retention n/a (do not label as poor retention).
+        </p>
+        <p>
+          Template: <code>scripts/fixtures/owner-os-metrics-sample.csv</code> · full notes:{" "}
+          <code>docs/team-memory/owner-os-import-dictionary.md</code>
+        </p>
+      </section>
     </div>
   );
 }

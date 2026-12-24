@@ -15,8 +15,8 @@ Do not rebuild working infrastructure. Public site / booking untouched. No clien
 |-------|------|--------|------|
 | 1 | Stability | **COMPLETE** (2026-12-24) | Existing core workflows pass tests |
 | 2 | Interface | **COMPLETE** (2026-12-24) | Mobile + desktop visual QA |
-| 3 | Adhere Intelligence | Planned | Real AI → authorized persistent action |
-| 4 | Business intelligence | Planned | Verified import calc match |
+| 3 | Adhere Intelligence | **STOPPED** — OpenAI spend approval | Real AI → authorized persistent action |
+| 4 | Business intelligence | **IMPLEMENTED** — gate needs Dot CSV verify | Verified import calc match |
 | 5 | Agentic automation | Planned | Scheduled workflow persists results |
 | 6 | Operational readiness | Planned | Both owners operate independently |
 | 7 | Future scalability | Docs only | Must not delay Mon readiness |
@@ -69,7 +69,16 @@ Real OpenAI connectivity; one NL→DB workflow with approval. Gate: live key cre
 **STOPPED pending Cesar authorization:** approve API spend + set server `OPENAI_API_KEY` / ceiling. Simulated path already works; will not enable live spend without approval.
 
 ## Phase 4 — Business intelligence
-Verified Booksy aggregate imports, profiles, coaching. Null≠0; rebook ≠ retention.
+
+| ID | Task | Status |
+|----|------|--------|
+| 4.1 | Barber profile route + coaching history | **done** |
+| 4.2 | Rebook vs retention clearly separated on profile | **done** |
+| 4.3 | Import data dictionary (UI + docs) | **done** |
+| 4.4 | Tests: immature cohort retention n/a | **done** |
+| 4.5 | One human-verified Dot/Booksy staff CSV vs UI | **blocker** (Cesar/Dot) |
+
+Null≠0; rebook ≠ retention covered by unit tests. Live Booksy API not claimed — manual/Dot CSV only.
 
 ## Phase 5 — Agentic automation
 Durable schedules, retries, approval queues. Gate: one scheduled run persists.

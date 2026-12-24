@@ -89,7 +89,37 @@ async function main() {
   ]);
   assert.equal(agg.offer.value, null);
   assert.equal(agg.rebook.value, 0.5);
-  console.log("  ✓ metrics formulas + null≠0");
+  assert.equal(agg.retention.value, 0.5);
+  // Immature cohort: rebook can exist while retention is unavailable — never equate
+  const immature = aggregateMetrics([
+    {
+      id: "b",
+      date: "2026-12-22",
+      barberId: "rami",
+      source: "t",
+      eligibleCompletedVisits: 10,
+      rebookingOffers: 8,
+      confirmedImmediateNextVisits: 4,
+      newClients: 3,
+      returningClients: 7,
+      cancellations: 0,
+      noShows: 0,
+      availableSlots: 12,
+      contentPosted: 0,
+      productsSold: 0,
+      approvedPhotos: 0,
+      firstTimeEligibleCohort: null,
+      firstTimeReturnedInWindow: null,
+      returnWindowDays: null,
+      importedAt: new Date().toISOString(),
+      importBatchId: null,
+    },
+  ]);
+  assert.equal(immature.rebook.value, 0.4);
+  assert.equal(immature.retention.value, null);
+  assert.ok(immature.retention.unavailableReason);
+  assert.notEqual(immature.rebook.value, immature.retention.value);
+  console.log("  ✓ metrics formulas + null≠0 + rebook≠retention");
 
   // --- session ---
   const token = createOwnerSessionToken("alexis");

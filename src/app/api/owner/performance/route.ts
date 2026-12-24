@@ -29,8 +29,42 @@ export async function GET(request: NextRequest) {
   const priorWeek = addDaysYmd(thisWeek, -7);
   const thisEnd = addDaysYmd(thisWeek, 6);
   const priorEnd = addDaysYmd(priorWeek, 6);
+  const barberId = request.nextUrl.searchParams.get("barberId");
 
   const inRange = (date: string, start: string, end: string) => date >= start && date <= end;
+
+  const coachingFor = (id: string) =>
+    store.coachingNotes
+      .filter((n) => n.barberId === id && n.ownerId === owner)
+      .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+
+  if (barberId) {
+    const barber = store.roster.find((b) => b.id === barberId);
+    if (!barber) return NextResponse.json({ error: "Barber not found" }, { status: 404 });
+    const weekRows = store.metrics.filter(
+      (m) => m.barberId === barber.id && inRange(m.date, thisWeek, thisEnd),
+    );
+    const priorRows = store.metrics.filter(
+      (m) => m.barberId === barber.id && inRange(m.date, priorWeek, priorEnd),
+    );
+    const latestImportAt =
+      store.importBatches.find((b) => b.confirmed)?.uploadedAt ??
+      store.metrics.find((m) => m.barberId === barber.id)?.importedAt ??
+      null;
+    return NextResponse.json({
+      owner,
+      isDemo: store.isDemo,
+      weekStart: thisWeek,
+      priorWeekStart: priorWeek,
+      barber,
+      thisWeek: aggregateMetrics(weekRows),
+      priorWeek: aggregateMetrics(priorRows),
+      coaching: coachingFor(barber.id),
+      latestImportAt,
+      note:
+        "Rebook = confirmed next / eligible completed. Retention = matured first-time cohort only. Never equate the two.",
+    });
+  }
 
   const byBarber = store.roster
     .filter((b) => b.active)
@@ -45,10 +79,7 @@ export async function GET(request: NextRequest) {
         barber,
         thisWeek: aggregateMetrics(weekRows),
         priorWeek: aggregateMetrics(priorRows),
-        coaching:
-          owner === "cesar" || owner === "alexis"
-            ? store.coachingNotes.filter((n) => n.barberId === barber.id && n.ownerId === owner)
-            : [],
+        coaching: coachingFor(barber.id),
       };
     });
 
@@ -60,6 +91,6 @@ export async function GET(request: NextRequest) {
     roster: store.roster,
     byBarber,
     note:
-      "Owner scorecard: products sold, clients rebooked (confirmed next visits), videos made. Null = unknown, not zero. Rate math stays in import/tools for Dot — not the home layout.",
+      "Owner scorecard: products sold, clients rebooked (confirmed next visits), videos made. Null = unknown, not zero. Open a barber for rebook vs retention rates.",
   });
 }
