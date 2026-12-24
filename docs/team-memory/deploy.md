@@ -1,22 +1,21 @@
 # Deploy Status
 
-**Last verified:** 2026-12-15  
-**Status:** **LIVE** — barber roster synced to Booksy (Loublendzz, Ramiro, Soni).  
+**Last verified:** 2026-12-23  
+**Status:** **LIVE** — no-double-booking harden on create (PR #38).  
 **Production host:** https://thebarberloungeca.com  
-**Branch / PR:** `main` ← merged [`#36`](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/36) (`cursor/new-barbers-booksy-c298`)  
+**Branch / PR:** `main` ← merged [`#38`](https://github.com/cesarblendss-ai/THE-BARBER-LOUNGE/pull/38) (`cursor/no-double-booking-c298`)  
 **Vercel project:** `cesarblendss-7234s-projects/the-barber-lounge`
 
 ---
 
-## What shipped (2026-12-15)
+## What shipped (2026-12-23)
 
 | Item | Live? |
 |------|-------|
-| `/about` + `/book` roster: Loublendzz, Ramiro Almaraz, Soni Vilingia | ✅ |
-| Braulio removed from public team (still in historical reviews) | ✅ |
-| Booksy staffer IDs for new barbers in booking/availability sync | ✅ |
+| Live Booksy re-check before accepting a book (fail closed) | ✅ merging / deploying |
+| Postgres unique chair claim on create | ✅ |
+| Standing rule doc `no-double-booking.md` | ✅ |
 
----
 
 ## Share these URLs
 
