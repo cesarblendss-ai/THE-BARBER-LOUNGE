@@ -21,7 +21,7 @@
 }
 
 .owner-os-root h1 {
-  font-size: 2.25rem;
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -30,4 +30,15 @@
 .owner-os-root h2 {
   font-size: 1.25rem;
   font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .owner-os-root {
+    --owner-body: 16px;
+  }
+}
+
+.owner-os-root :focus-visible {
+  outline: 2px solid var(--owner-accent);
+  outline-offset: 2px;
 }

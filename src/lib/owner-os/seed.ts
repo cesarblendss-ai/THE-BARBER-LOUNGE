@@ -117,6 +117,18 @@ export function createEmptyOwnerStore(): OwnerOsStore {
         visibility: "shared",
       },
     ],
+    schedules: [], // migrateOwnerStore seeds defaultSchedules on read
+    knowledge: [],
+    decisions: [],
+    competitorEvidence: [],
+    metricPolicy: {
+      metricDefinitionVersion: "tbl-metrics-v1",
+      retentionHorizonDays: null,
+      retentionHorizonApprovedBy: null,
+      retentionHorizonApprovedAt: null,
+      notes: "Retention horizon not approved — mature cohort calc blocked",
+    },
+    workerHeartbeatAt: null,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -462,6 +474,7 @@ function buildTemplateTasks(opts: { demo: boolean }): OwnerTask[] {
       templateKey,
       blockedReason: null,
       blockedNextAction: null,
+      evidenceRequired: "Photo or short note",
       evidenceNotes: null,
       completedAt: null,
       verifiedBy: null,

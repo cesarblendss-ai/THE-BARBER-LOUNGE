@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { OwnerId } from "@/lib/owner-os/types";
 
@@ -15,6 +15,7 @@ const PRIMARY = [
 
 const MORE = [
   { href: "/owner/inbox", label: "Inbox" },
+  { href: "/owner/knowledge", label: "Knowledge" },
   { href: "/owner/import", label: "Import" },
   { href: "/owner/settings", label: "Settings" },
 ] as const;
@@ -35,8 +36,34 @@ export function OwnerShell({
   const pathname = usePathname();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [inboxCount, setInboxCount] = useState(0);
   const moreActive = MORE.some((item) => isActive(pathname, item.href));
   const ownerLabel = owner === "cesar" ? "Cesar" : "Alexis";
+  const roleHint = owner === "cesar" ? "Growth · recruiting · systems" : "Floor · coaching · ops";
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/owner/inbox")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          proposals?: unknown[];
+          notifications?: Array<{ readAt?: string | null }>;
+        };
+        const unread =
+          (data.proposals?.length ?? 0) +
+          (data.notifications?.filter((n) => !n.readAt).length ?? 0);
+        if (!cancelled) setInboxCount(unread);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   async function logout() {
     await fetch("/api/owner/auth", { method: "DELETE" });
@@ -56,23 +83,34 @@ export function OwnerShell({
           <p className="text-[15px] text-[var(--owner-accent)]">The Barber Lounge</p>
           <p className="mt-1 text-2xl font-bold tracking-tight">Owner OS</p>
           <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
-            Signed in as {ownerLabel}
+            {ownerLabel}
             {isDemo ? " · DEMO" : ""}
           </p>
-          <nav className="mt-8 space-y-1">
-            {[...PRIMARY, ...MORE].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`block rounded-2xl px-3 py-3 text-[17px] ${
-                  isActive(pathname, item.href)
-                    ? "bg-white font-semibold text-[var(--owner-accent)]"
-                    : "text-[#3d3950]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <p className="mt-0.5 text-[13px] text-[var(--owner-muted)]">{roleHint}</p>
+          <nav className="mt-8 space-y-1" aria-label="Owner OS">
+            {[...PRIMARY, ...MORE].map((item) => {
+              const active = isActive(pathname, item.href);
+              const showBadge = item.href === "/owner/inbox" && inboxCount > 0;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center justify-between rounded-2xl px-3 py-3 text-[17px] ${
+                    active
+                      ? "bg-white font-semibold text-[var(--owner-accent)]"
+                      : "text-[#3d3950]"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {showBadge ? (
+                    <span className="rounded-full bg-[var(--owner-accent)] px-2 py-0.5 text-[12px] font-semibold text-white">
+                      {inboxCount > 9 ? "9+" : inboxCount}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
           </nav>
           <button
             type="button"
@@ -95,11 +133,14 @@ export function OwnerShell({
             <button
               type="button"
               onClick={() => setMoreOpen((o) => !o)}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[var(--owner-accent)]"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-[var(--owner-accent)]"
               aria-expanded={moreOpen}
               aria-label="More"
             >
               ⋯
+              {inboxCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[var(--owner-accent)]" />
+              ) : null}
             </button>
           </header>
 
@@ -110,9 +151,14 @@ export function OwnerShell({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMoreOpen(false)}
-                  className="block rounded-2xl px-3 py-3 text-[17px]"
+                  className="flex items-center justify-between rounded-2xl px-3 py-3 text-[17px]"
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.href === "/owner/inbox" && inboxCount > 0 ? (
+                    <span className="rounded-full bg-[var(--owner-accent)] px-2 py-0.5 text-[12px] font-semibold text-white">
+                      {inboxCount}
+                    </span>
+                  ) : null}
                 </Link>
               ))}
               <button
@@ -129,7 +175,10 @@ export function OwnerShell({
         </div>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--owner-border)] bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--owner-border)] bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden"
+        aria-label="Primary"
+      >
         <div className="mx-auto grid max-w-lg grid-cols-5">
           {PRIMARY.map((item) => {
             const active = isActive(pathname, item.href);
@@ -137,6 +186,7 @@ export function OwnerShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${
                   active ? "font-semibold text-[var(--owner-accent)]" : "text-[#8a849c]"
                 }`}
@@ -151,7 +201,7 @@ export function OwnerShell({
           <button
             type="button"
             onClick={() => setMoreOpen((o) => !o)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${
+            className={`relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs ${
               moreActive || moreOpen
                 ? "font-semibold text-[var(--owner-accent)]"
                 : "text-[#8a849c]"
@@ -161,6 +211,9 @@ export function OwnerShell({
               ···
             </span>
             More
+            {inboxCount > 0 ? (
+              <span className="absolute right-3 top-1 h-2 w-2 rounded-full bg-[var(--owner-accent)]" />
+            ) : null}
           </button>
         </div>
       </nav>

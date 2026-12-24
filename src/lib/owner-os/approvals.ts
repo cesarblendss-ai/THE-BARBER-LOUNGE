@@ -1,9 +1,27 @@
+import { createHash } from "crypto";
+
+import { OwnerOsError } from "@/lib/owner-os/errors";
 import { newId, readOwnerStore, writeOwnerStore } from "@/lib/owner-os/store";
 import type { OwnerId, ProposedAction, OwnerTask } from "@/lib/owner-os/types";
 
+export function canonicalPayloadHash(payload: Record<string, unknown>): string {
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+
 function assertPayloadVersion(proposal: ProposedAction, expected: number) {
   if (proposal.payloadVersion !== expected) {
-    throw new Error("Stale proposal payload — re-open and review again.");
+    throw new OwnerOsError("conflict", "Stale proposal payload — re-open and review again.");
+  }
+}
+
+function assertPayloadHash(proposal: ProposedAction) {
+  if (!proposal.payloadHash) return;
+  const live = canonicalPayloadHash(proposal.payload);
+  if (live !== proposal.payloadHash) {
+    throw new OwnerOsError(
+      "conflict",
+      "Proposal payload hash mismatch — proposal invalidated",
+    );
   }
 }
 
@@ -20,20 +38,42 @@ export async function decideProposal(input: {
   owner: OwnerId;
   decision: "approved" | "rejected";
   expectedVersion: number;
-}): Promise<{ proposal: ProposedAction; executedRecordId?: string }> {
+}): Promise<{ proposal: ProposedAction; executedRecordId?: string; replayed?: boolean }> {
   const store = await readOwnerStore();
   const proposal = store.proposals.find((p) => p.id === input.proposalId);
-  if (!proposal) throw new Error("Proposal not found");
-  if (proposal.cesarPrivate && input.owner !== "cesar") throw new Error("Unauthorized");
-  if (proposal.state !== "proposed") throw new Error(`Proposal is ${proposal.state}`);
+  if (!proposal) throw new OwnerOsError("not_found", "Proposal not found");
+  if (proposal.cesarPrivate && input.owner !== "cesar") {
+    throw new OwnerOsError("forbidden", "Unauthorized");
+  }
+
+  // Idempotent replay of already-executed approval
+  if (proposal.state === "executed" && proposal.executionReceiptId) {
+    return {
+      proposal,
+      executedRecordId: proposal.executionReceiptId,
+      replayed: true,
+    };
+  }
+
+  if (proposal.state !== "proposed") {
+    throw new OwnerOsError("conflict", `Proposal is ${proposal.state}`);
+  }
   if (new Date(proposal.expiresAt).getTime() < Date.now()) {
     proposal.state = "expired";
     await writeOwnerStore(store);
-    throw new Error("Proposal expired");
+    throw new OwnerOsError("expired", "Proposal expired");
   }
   assertPayloadVersion(proposal, input.expectedVersion);
+  assertPayloadHash(proposal);
 
-  // Approvals are always a human owner session — never an automated self-approve.
+  // Never allow system/agent self-approve
+  if (input.owner !== "cesar" && input.owner !== "alexis") {
+    throw new OwnerOsError("forbidden", "Only human owners may approve");
+  }
+  if (proposal.proposedBy === "system" && false) {
+    // system proposals are OK for humans to approve
+  }
+
   proposal.decidedBy = input.owner;
   proposal.decidedAt = new Date().toISOString();
 
@@ -49,6 +89,7 @@ export async function decideProposal(input: {
     proposal.state = "executed";
     proposal.executedAt = new Date().toISOString();
     proposal.executionResult = executedId ? `Created ${executedId}` : "Executed";
+    proposal.executionReceiptId = executedId ?? proposal.id;
     await writeOwnerStore(store);
     return { proposal, executedRecordId: executedId };
   } catch (err) {
@@ -64,15 +105,17 @@ async function executeApprovedProposal(
   proposal: ProposedAction,
   owner: OwnerId,
 ): Promise<string | undefined> {
-  // Re-validate authorization at execution time
-  if (proposal.cesarPrivate && owner !== "cesar") throw new Error("Unauthorized at execution");
+  if (proposal.cesarPrivate && owner !== "cesar") {
+    throw new OwnerOsError("forbidden", "Unauthorized at execution");
+  }
+  assertPayloadHash(proposal);
 
   if (proposal.kind === "create_task") {
     const title = String(proposal.payload.title ?? "").trim();
     const assignee = proposal.payload.assignee as OwnerId | "shared";
-    if (!title) throw new Error("Invalid task title");
+    if (!title) throw new OwnerOsError("validation", "Invalid task title");
     if (assignee !== "cesar" && assignee !== "alexis" && assignee !== "shared") {
-      throw new Error("Invalid assignee");
+      throw new OwnerOsError("validation", "Invalid assignee");
     }
     const task: OwnerTask = {
       id: newId("tsk"),
@@ -84,6 +127,8 @@ async function executeApprovedProposal(
       status: "open",
       dueAt: (proposal.payload.dueAt as string | null) ?? null,
       recurrence: "once",
+      evidenceRequired:
+        (proposal.payload.evidenceRequired as string | null | undefined) ?? "Completion notes",
       evidenceNotes: null,
       history: [
         {
@@ -105,7 +150,9 @@ async function executeApprovedProposal(
 
   if (proposal.kind === "coaching_plan") {
     const barberId = String(proposal.payload.barberId ?? "");
-    if (!store.roster.some((b) => b.id === barberId)) throw new Error("Unknown barber");
+    if (!store.roster.some((b) => b.id === barberId)) {
+      throw new OwnerOsError("validation", "Unknown barber");
+    }
     const note = {
       id: newId("coach"),
       barberId,
@@ -122,5 +169,5 @@ async function executeApprovedProposal(
     return note.id;
   }
 
-  throw new Error(`Execution for ${proposal.kind} not implemented in this sprint`);
+  throw new OwnerOsError("validation", `Unsupported proposal kind: ${proposal.kind}`);
 }

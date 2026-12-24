@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 
+import { isOwnerOsDemoMode } from "@/lib/owner-os/auth";
+import { OwnerOsError } from "@/lib/owner-os/errors";
 import { migrateOwnerStore } from "@/lib/owner-os/migrate";
 import {
   buildRecruitOutreachDraft,
@@ -15,6 +17,7 @@ import type {
   OwnerId,
   OwnerOsStore,
   OwnerTask,
+  Recurrence,
   RecruitLead,
   TaskEvent,
   TaskStatus,
@@ -24,16 +27,34 @@ const DATA_DIR = path.join(process.cwd(), "data", "owner-os");
 const LIVE_PATH = path.join(DATA_DIR, "store.json");
 const DEMO_PATH = path.join(DATA_DIR, "demo", "store.json");
 
-function ownerOsDemoMode(): boolean {
-  return process.env.OWNER_OS_USE_DEMO === "1" || process.env.OWNER_OS_USE_DEMO === "true";
-}
-
 function storePath(): string {
-  return ownerOsDemoMode() ? DEMO_PATH : LIVE_PATH;
+  return isOwnerOsDemoMode() ? DEMO_PATH : LIVE_PATH;
 }
 
 async function ensureDir(filePath: string): Promise<void> {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
+}
+
+/** Serialize store mutations so concurrent RMW cannot clobber each other. */
+let storeOpChain: Promise<unknown> = Promise.resolve();
+
+export async function withStoreMutation<T>(fn: () => Promise<T>): Promise<T> {
+  const run = storeOpChain.then(fn, fn);
+  storeOpChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+async function writeOwnerStoreAtomic(store: OwnerOsStore): Promise<void> {
+  const filePath = storePath();
+  await ensureDir(filePath);
+  store.updatedAt = new Date().toISOString();
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  const payload = `${JSON.stringify(store, null, 2)}\n`;
+  await fs.writeFile(tmp, payload, "utf8");
+  await fs.rename(tmp, filePath);
 }
 
 export async function readOwnerStore(): Promise<OwnerOsStore> {
@@ -43,18 +64,52 @@ export async function readOwnerStore(): Promise<OwnerOsStore> {
     const parsed = JSON.parse(raw) as OwnerOsStore;
     if (!parsed.version) throw new Error("bad store");
     return migrateOwnerStore(parsed);
-  } catch {
-    const fresh = ownerOsDemoMode() ? seedDemoOwnerStore() : createEmptyOwnerStore();
-    await writeOwnerStore(fresh);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("quarantined")) throw err;
+    try {
+      const st = await fs.stat(filePath);
+      if (st.size > 0) {
+        const quarantine = `${filePath}.corrupt.${Date.now()}`;
+        await fs.rename(filePath, quarantine);
+        throw new Error(
+          `Owner OS store corrupt — quarantined to ${path.basename(quarantine)}. Restore manually; refusing silent wipe.`,
+        );
+      }
+    } catch (inner) {
+      if (inner instanceof Error && inner.message.includes("quarantined")) throw inner;
+    }
+    const fresh = isOwnerOsDemoMode() ? seedDemoOwnerStore() : createEmptyOwnerStore();
+    await writeOwnerStoreAtomic(fresh);
     return fresh;
   }
 }
 
 export async function writeOwnerStore(store: OwnerOsStore): Promise<void> {
-  const filePath = storePath();
-  await ensureDir(filePath);
-  store.updatedAt = new Date().toISOString();
-  await fs.writeFile(filePath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+  return withStoreMutation(async () => {
+    await writeOwnerStoreAtomic(store);
+  });
+}
+
+function advanceDueAt(dueAt: string | null, recurrence: Recurrence): string {
+  const base = dueAt ? new Date(dueAt) : new Date();
+  if (!Number.isFinite(base.getTime())) {
+    const fallback = new Date();
+    fallback.setDate(fallback.getDate() + 1);
+    return fallback.toISOString();
+  }
+  const next = new Date(base);
+  if (recurrence === "daily") {
+    next.setDate(next.getDate() + 1);
+  } else if (recurrence === "weekly") {
+    next.setDate(next.getDate() + 7);
+  } else if (recurrence === "sunday_review") {
+    next.setDate(next.getDate() + 1);
+    while (next.getDay() !== 0) next.setDate(next.getDate() + 1);
+    next.setHours(19, 30, 0, 0);
+  } else {
+    next.setDate(next.getDate() + 1);
+  }
+  return next.toISOString();
 }
 
 function newId(prefix: string): string {
@@ -93,63 +148,124 @@ export async function updateTaskStatus(input: {
   blockedNextAction?: string;
   evidenceNotes?: string;
   verifiedBy?: OwnerId | null;
-}): Promise<OwnerTask | null> {
-  const store = await readOwnerStore();
-  const task = store.tasks.find((t) => t.id === input.taskId);
-  if (!task) return null;
-  if (task.cesarPrivate && input.owner !== "cesar") return null;
-
-  if (input.status === "blocked") {
-    if (!input.blockedReason?.trim() || !input.blockedNextAction?.trim()) {
-      throw new Error("Blocked tasks require a reason and next action.");
+}): Promise<OwnerTask> {
+  return withStoreMutation(async () => {
+    const store = await readOwnerStore();
+    const task = store.tasks.find((t) => t.id === input.taskId);
+    if (!task) {
+      throw new OwnerOsError("not_found", "Task not found");
     }
-  }
+    // Permission failures must NOT masquerade as "Task not found" (prior UX bug).
+    if (task.cesarPrivate && input.owner !== "cesar") {
+      throw new OwnerOsError("forbidden", "Not authorized for this Cesar-private task");
+    }
+    if (task.assignee !== "shared" && task.assignee !== input.owner) {
+      throw new OwnerOsError(
+        "forbidden",
+        `Not authorized: task assigned to ${task.assignee}`,
+      );
+    }
 
-  const from = task.status;
-  task.status = input.status;
-  task.updatedAt = new Date().toISOString();
-  if (input.evidenceNotes != null) task.evidenceNotes = input.evidenceNotes;
-  if (input.status === "blocked") {
-    task.blockedReason = input.blockedReason!.trim();
-    task.blockedNextAction = input.blockedNextAction!.trim();
-    task.history.push(
-      event(input.owner, "blocked", {
-        note: `${task.blockedReason} → ${task.blockedNextAction}`,
-        fromStatus: from,
-        toStatus: "blocked",
-      }),
-    );
-  } else if (input.status === "done") {
-    task.completedAt = new Date().toISOString();
-    task.verifiedBy = input.verifiedBy ?? input.owner;
-    task.blockedReason = null;
-    task.blockedNextAction = null;
-    task.history.push(
-      event(input.owner, "completed", {
-        note: input.note ?? null,
-        fromStatus: from,
-        toStatus: "done",
-      }),
-    );
-  } else {
-    if (from === "blocked") {
+    if (input.status === "blocked") {
+      if (!input.blockedReason?.trim() || !input.blockedNextAction?.trim()) {
+        throw new OwnerOsError(
+          "validation",
+          "Blocked tasks require a reason and next action.",
+        );
+      }
+    }
+
+    if (input.status === "done") {
+      const notes = (input.evidenceNotes ?? task.evidenceNotes ?? "").trim();
+      if (!notes) {
+        throw new OwnerOsError(
+          "validation",
+          task.evidenceRequired?.trim()
+            ? `Completion requires evidence: ${task.evidenceRequired}`
+            : "Completion requires evidence notes.",
+        );
+      }
+      task.evidenceNotes = notes;
+    }
+
+    const from = task.status;
+    task.status = input.status;
+    task.updatedAt = new Date().toISOString();
+    if (input.evidenceNotes != null && input.status !== "done") {
+      task.evidenceNotes = input.evidenceNotes;
+    }
+    if (input.status === "blocked") {
+      task.blockedReason = input.blockedReason!.trim();
+      task.blockedNextAction = input.blockedNextAction!.trim();
+      task.history.push(
+        event(input.owner, "blocked", {
+          note: `${task.blockedReason} → ${task.blockedNextAction}`,
+          fromStatus: from,
+          toStatus: "blocked",
+        }),
+      );
+    } else if (input.status === "done") {
+      task.completedAt = new Date().toISOString();
+      task.verifiedBy = input.verifiedBy ?? input.owner;
       task.blockedReason = null;
       task.blockedNextAction = null;
+      task.history.push(
+        event(input.owner, "completed", {
+          note: input.note ?? task.evidenceNotes ?? null,
+          fromStatus: from,
+          toStatus: "done",
+        }),
+      );
+      if (task.recurrence !== "once") {
+        const nextDue = advanceDueAt(task.dueAt, task.recurrence);
+        const sibling: OwnerTask = {
+          id: newId("tsk"),
+          title: task.title,
+          description: task.description,
+          assignee: task.assignee,
+          createdBy: input.owner,
+          category: task.category,
+          status: "open",
+          dueAt: nextDue,
+          recurrence: task.recurrence,
+          templateKey: task.templateKey ?? null,
+          evidenceRequired: task.evidenceRequired ?? "Photo or short note",
+          evidenceNotes: null,
+          blockedReason: null,
+          blockedNextAction: null,
+          completedAt: null,
+          verifiedBy: null,
+          cesarPrivate: task.cesarPrivate,
+          history: [
+            event(input.owner, "created", {
+              note: `Next ${task.recurrence} occurrence after ${task.id}`,
+              toStatus: "open",
+            }),
+          ],
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        store.tasks.unshift(sibling);
+      }
+    } else {
+      if (from === "blocked") {
+        task.blockedReason = null;
+        task.blockedNextAction = null;
+      }
+      task.completedAt = null;
+      task.verifiedBy = null;
+      task.history.push(
+        event(input.owner, "status_changed", {
+          note: input.note ?? null,
+          fromStatus: from,
+          toStatus: input.status,
+        }),
+      );
     }
-    // open / in_progress — clear completion stamp when reopening
-    task.completedAt = null;
-    task.verifiedBy = null;
-    task.history.push(
-      event(input.owner, "status_changed", {
-        note: input.note ?? null,
-        fromStatus: from,
-        toStatus: input.status,
-      }),
-    );
-  }
 
-  await writeOwnerStore(store);
-  return task;
+    await writeOwnerStoreAtomic(store);
+    return task;
+  });
 }
 
 export function metricsIdempotencyKey(row: {
@@ -288,73 +404,88 @@ export async function previewImport(
   rows: ParsedMetricRow[];
   duplicates: string[];
 }> {
-  const store = await readOwnerStore();
-  const { rows, errors } = parseMetricsCsv(csvText);
-  const existing = new Set(store.metrics.map((m) => metricsIdempotencyKey(m)));
-  const duplicates: string[] = [];
-  for (const row of rows) {
-    const key = metricsIdempotencyKey(row);
-    if (existing.has(key)) duplicates.push(`${row.date}/${row.barberId}/${row.source}`);
-  }
+  return withStoreMutation(async () => {
+    const store = await readOwnerStore();
+    const { rows, errors } = parseMetricsCsv(csvText);
+    const existing = new Set(store.metrics.map((m) => metricsIdempotencyKey(m)));
+    const duplicates: string[] = [];
+    const seenInFile = new Set<string>();
+    for (const row of rows) {
+      const key = metricsIdempotencyKey(row);
+      if (seenInFile.has(key) || existing.has(key)) {
+        duplicates.push(`${row.date}/${row.barberId}/${row.source}`);
+      }
+      seenInFile.add(key);
+    }
 
-  const batch: ImportBatch = {
-    id: newId("imp"),
-    uploadedBy: owner,
-    uploadedAt: new Date().toISOString(),
-    filename,
-    rowCount: rows.length,
-    acceptedCount: 0,
-    duplicateCount: duplicates.length,
-    errorCount: errors.length,
-    previewHash: createHash("sha256").update(csvText).digest("hex").slice(0, 16),
-    confirmed: false,
-    errors,
-    isDemo: store.isDemo,
-  };
+    const batch: ImportBatch = {
+      id: newId("imp"),
+      uploadedBy: owner,
+      uploadedAt: new Date().toISOString(),
+      filename,
+      rowCount: rows.length,
+      acceptedCount: 0,
+      duplicateCount: duplicates.length,
+      errorCount: errors.length,
+      previewHash: createHash("sha256").update(csvText).digest("hex").slice(0, 16),
+      confirmed: false,
+      errors,
+      isDemo: store.isDemo,
+      previewRows: rows,
+    };
 
-  store.importBatches.unshift(batch);
-  store.importBatches = store.importBatches.slice(0, 50);
-  await writeOwnerStore(store);
+    store.importBatches.unshift(batch);
+    store.importBatches = store.importBatches.slice(0, 50);
+    await writeOwnerStoreAtomic(store);
 
-  return { batch, rows, duplicates };
+    const { previewRows: _omit, ...publicBatch } = batch;
+    return { batch: publicBatch, rows, duplicates };
+  });
 }
 
 export async function confirmImport(
   batchId: string,
-  rows: ParsedMetricRow[],
   owner: OwnerId,
 ): Promise<ImportBatch | null> {
-  const store = await readOwnerStore();
-  const batch = store.importBatches.find((b) => b.id === batchId);
-  if (!batch || batch.uploadedBy !== owner) return null;
-  if (batch.confirmed) return batch;
-
-  let accepted = 0;
-  let duplicates = 0;
-  const existing = new Map(store.metrics.map((m) => [metricsIdempotencyKey(m), m]));
-
-  for (const row of rows) {
-    const key = metricsIdempotencyKey(row);
-    if (existing.has(key)) {
-      duplicates += 1;
-      continue;
+  return withStoreMutation(async () => {
+    const store = await readOwnerStore();
+    const batch = store.importBatches.find((b) => b.id === batchId);
+    if (!batch || batch.uploadedBy !== owner) return null;
+    if (batch.confirmed) return batch;
+    const rows = (batch.previewRows ?? []) as ParsedMetricRow[];
+    if (!rows.length) {
+      throw new Error("Import batch has no server preview rows — re-run preview.");
     }
-    const metric: BarberDayMetrics = {
-      id: key,
-      ...row,
-      importedAt: new Date().toISOString(),
-      importBatchId: batch.id,
-    };
-    store.metrics.push(metric);
-    existing.set(key, metric);
-    accepted += 1;
-  }
 
-  batch.confirmed = true;
-  batch.acceptedCount = accepted;
-  batch.duplicateCount = duplicates;
-  await writeOwnerStore(store);
-  return batch;
+    let accepted = 0;
+    let duplicates = 0;
+    const existing = new Map(store.metrics.map((m) => [metricsIdempotencyKey(m), m]));
+
+    for (const row of rows) {
+      const key = metricsIdempotencyKey(row);
+      if (existing.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      const metric: BarberDayMetrics = {
+        id: key,
+        ...row,
+        productsSold: row.productsSold ?? null,
+        importedAt: new Date().toISOString(),
+        importBatchId: batch.id,
+      };
+      store.metrics.push(metric);
+      existing.set(key, metric);
+      accepted += 1;
+    }
+
+    batch.confirmed = true;
+    batch.acceptedCount = accepted;
+    batch.duplicateCount = duplicates;
+    batch.previewRows = null;
+    await writeOwnerStoreAtomic(store);
+    return batch;
+  });
 }
 
 /** Import ChatGPT/Cursor research CSV into recruitment prospects (no auto-send). */
@@ -367,81 +498,85 @@ export async function importRecruitResearch(
   errors: string[];
   leads: RecruitLead[];
 }> {
-  const { rows, errors } = parseRecruitResearchCsv(csvText);
-  const store = await readOwnerStore();
-  const existing = new Set(
-    store.recruits.map((r) => dedupeKey({ name: r.name, publicHandle: r.publicHandle })),
-  );
-  const leads: RecruitLead[] = [];
-  let duplicates = 0;
-  const now = new Date().toISOString();
+  return withStoreMutation(async () => {
+    const { rows, errors } = parseRecruitResearchCsv(csvText);
+    const store = await readOwnerStore();
+    const existing = new Set(
+      store.recruits.map((r) => dedupeKey({ name: r.name, publicHandle: r.publicHandle })),
+    );
+    const leads: RecruitLead[] = [];
+    let duplicates = 0;
+    const now = new Date().toISOString();
 
-  for (const row of rows) {
-    const key = dedupeKey(row);
-    if (existing.has(key)) {
-      duplicates += 1;
-      continue;
+    for (const row of rows) {
+      const key = dedupeKey(row);
+      if (existing.has(key)) {
+        duplicates += 1;
+        continue;
+      }
+      const lead: RecruitLead = {
+        id: newId("rec"),
+        name: row.name,
+        stage: "lead",
+        owner,
+        notes: row.notes,
+        priceBand: row.priceBand,
+        workSetting: row.workSetting,
+        publicHandle: row.publicHandle,
+        replied: false,
+        sourceUrl: row.sourceUrl,
+        draftOutreach: buildRecruitOutreachDraft(row),
+        nextFollowUpAt: null,
+        createdAt: now,
+        updatedAt: now,
+        outreachLog: [
+          {
+            at: now,
+            by: owner,
+            note: "Imported from research CSV — draft ready, not sent",
+          },
+        ],
+      };
+      store.recruits.unshift(lead);
+      existing.add(key);
+      leads.push(lead);
     }
-    const lead: RecruitLead = {
-      id: newId("rec"),
-      name: row.name,
-      stage: "lead",
-      owner,
-      notes: row.notes,
-      priceBand: row.priceBand,
-      workSetting: row.workSetting,
-      publicHandle: row.publicHandle,
-      replied: false,
-      sourceUrl: row.sourceUrl,
-      draftOutreach: buildRecruitOutreachDraft(row),
-      nextFollowUpAt: null,
-      createdAt: now,
-      updatedAt: now,
-      outreachLog: [
-        {
-          at: now,
-          by: owner,
-          note: "Imported from research CSV — draft ready, not sent",
-        },
-      ],
-    };
-    store.recruits.unshift(lead);
-    existing.add(key);
-    leads.push(lead);
-  }
 
-  if (leads.length) {
-    store.notifications.unshift({
-      id: newId("ntf"),
-      kind: "agent_result",
-      title: `${leads.length} recruit prospects imported`,
-      body: "Drafts ready — you send. Auto-text blocked until messaging approved.",
-      ownerId: owner,
-      href: "/owner/pipelines",
-      createdAt: now,
-    });
-    await writeOwnerStore(store);
-  }
+    if (leads.length) {
+      store.notifications.unshift({
+        id: newId("ntf"),
+        kind: "agent_result",
+        title: `${leads.length} recruit prospects imported`,
+        body: "Drafts ready — you send. Auto-text blocked until messaging approved.",
+        ownerId: owner,
+        href: "/owner/pipelines",
+        createdAt: now,
+      });
+      await writeOwnerStoreAtomic(store);
+    }
 
-  return { accepted: leads.length, duplicates, errors, leads };
+    return { accepted: leads.length, duplicates, errors, leads };
+  });
 }
 
 export async function ensureRecruitDraft(
   leadId: string,
   owner: OwnerId,
 ): Promise<RecruitLead | null> {
-  const store = await readOwnerStore();
-  const lead = store.recruits.find((r) => r.id === leadId);
-  if (!lead) return null;
-  lead.draftOutreach = buildRecruitOutreachDraft(lead);
-  lead.updatedAt = new Date().toISOString();
-  lead.outreachLog.push({
-    at: lead.updatedAt,
-    by: owner,
-    note: "Outreach draft refreshed (not sent)",
+  return withStoreMutation(async () => {
+    const store = await readOwnerStore();
+    const lead = store.recruits.find((r) => r.id === leadId);
+    if (!lead) return null;
+    lead.draftOutreach = buildRecruitOutreachDraft(lead);
+    lead.updatedAt = new Date().toISOString();
+    lead.outreachLog.push({
+      at: lead.updatedAt,
+      by: owner,
+      note: "Outreach draft refreshed (not sent)",
+    });
+    await writeOwnerStoreAtomic(store);
+    return lead;
   });
-  await writeOwnerStore(store);
-  return lead;
 }
 
 export { newId };

@@ -76,21 +76,27 @@ export function InboxPanel() {
     }
   }
 
-  async function ack(id: string) {
+  async function ack(id: string, action: "ack" | "snooze" = "ack") {
     await fetch("/api/owner/inbox", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notificationId: id, action: "ack" }),
+      body: JSON.stringify({ notificationId: id, action }),
     });
     await load();
   }
+
+  const unread = notifications.filter((n) => !n.readAt);
+  const read = notifications.filter((n) => n.readAt);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-4xl font-bold tracking-tight">Inbox</h1>
         <p className="mt-2 text-[17px] text-[var(--owner-muted)]">
-          Approvals, overdue escalations, import issues — not customer DMs
+          Activity queue — approvals first, then unread. Not customer DMs.
+        </p>
+        <p className="mt-1 text-[15px] text-[var(--owner-muted)]">
+          {proposals.length} approvals · {unread.length} unread
         </p>
       </div>
 
@@ -136,34 +142,52 @@ export function InboxPanel() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-xl font-bold">Notifications</h2>
+        <h2 className="mb-3 text-xl font-bold">Activity</h2>
         <div className="space-y-3">
-          {notifications.length === 0 ? (
+          {[...unread, ...read].length === 0 ? (
             <p className="rounded-3xl bg-white px-4 py-5 text-[17px] text-[var(--owner-muted)]">
               Inbox clear.
             </p>
           ) : (
-            notifications.map((n) => (
-              <article key={n.id} className="rounded-[28px] bg-white px-4 py-4">
+            [...unread, ...read].map((n) => (
+              <article
+                key={n.id}
+                className={`rounded-[28px] px-4 py-4 ${
+                  n.readAt ? "bg-white" : "bg-[var(--owner-soft)]"
+                }`}
+              >
                 <p className="text-[13px] font-semibold uppercase text-[var(--owner-accent)]">
                   {n.kind}
+                  {!n.readAt ? " · new" : ""}
                 </p>
                 <p className="mt-1 text-lg font-semibold">{n.title}</p>
                 <p className="mt-1 text-[17px] text-[var(--owner-muted)]">{n.body}</p>
-                <div className="mt-3 flex gap-3">
+                <div className="mt-3 flex flex-wrap gap-3">
                   {n.href ? (
-                    <Link href={n.href} className="text-[17px] font-medium text-[var(--owner-accent)]">
+                    <Link
+                      href={n.href}
+                      className="flex h-12 items-center rounded-2xl bg-[var(--owner-accent)] px-4 text-[15px] font-semibold text-white"
+                    >
                       Open
                     </Link>
                   ) : null}
                   {!n.readAt ? (
-                    <button
-                      type="button"
-                      onClick={() => void ack(n.id)}
-                      className="text-[17px] font-medium text-[var(--owner-muted)]"
-                    >
-                      Acknowledge
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void ack(n.id, "ack")}
+                        className="flex h-12 items-center rounded-2xl bg-white px-4 text-[15px] font-semibold text-[var(--owner-muted-2)]"
+                      >
+                        Acknowledge
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void ack(n.id, "snooze")}
+                        className="flex h-12 items-center rounded-2xl bg-white px-4 text-[15px] font-semibold text-[var(--owner-muted)]"
+                      >
+                        Snooze 4h
+                      </button>
+                    </>
                   ) : null}
                 </div>
               </article>

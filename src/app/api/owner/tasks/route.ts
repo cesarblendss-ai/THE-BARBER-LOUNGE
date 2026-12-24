@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getOwnerFromRequest, unauthorizedOwnerResponse } from "@/lib/owner-os/auth";
 import { assertSameOrigin } from "@/lib/owner-os/csrf";
+import { isOwnerOsError } from "@/lib/owner-os/errors";
 import { readOwnerStore, updateTaskStatus, visibleTasksForOwner } from "@/lib/owner-os/store";
 import { tasksForHome } from "@/lib/owner-os/today";
 import type { TaskStatus } from "@/lib/owner-os/types";
@@ -58,9 +59,14 @@ export async function PATCH(request: NextRequest) {
       blockedNextAction: body.blockedNextAction,
       evidenceNotes: body.evidenceNotes,
     });
-    if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
     return NextResponse.json({ task });
   } catch (error) {
+    if (isOwnerOsError(error)) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.httpStatus },
+      );
+    }
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Update failed" },
       { status: 400 },

@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import type { ImportBatch } from "@/lib/owner-os/types";
 import type { ParsedMetricRow } from "@/lib/owner-os/store";
 
-const SAMPLE = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
-2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,1,,,30
-2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,,,,30`;
+const SAMPLE = `date,barber_id,source,eligible_completed_visits,rebooking_offers,confirmed_immediate_next_visits,new_clients,returning_clients,cancellations,no_shows,available_slots,content_posted,products_sold,approved_photos,first_time_eligible_cohort,first_time_returned_in_window,return_window_days
+2026-12-22,alexis,booksy_agg,8,7,5,2,6,1,0,10,0,3,1,,,30
+2026-12-22,sebas,booksy_agg,6,,3,1,5,,1,8,1,1,,,,30`;
 
 export function ImportPanel() {
   const router = useRouter();
@@ -66,7 +66,6 @@ export function ImportPanel() {
         body: JSON.stringify({
           action: "confirm",
           batchId: preview.batch.id,
-          rows: preview.rows,
         }),
       });
       const data = (await res.json()) as { error?: string; batch?: ImportBatch };
@@ -189,9 +188,28 @@ export function ImportPanel() {
         </div>
       ) : null}
 
-      <p className="text-[15px] text-[var(--owner-muted)]">
-        Template: <code>scripts/fixtures/owner-os-metrics-sample.csv</code>
-      </p>
+      <section className="rounded-[28px] bg-white p-5 space-y-2 text-[15px] text-[var(--owner-muted)]">
+        <h2 className="text-xl font-bold text-[var(--owner-text)]">Data dictionary</h2>
+        <p>
+          <strong>eligible_completed_visits</strong> — attended visits; exclude cancel/no-show.
+        </p>
+        <p>
+          <strong>confirmed_immediate_next_visits</strong> — clients rebooked (before leaving). Not
+          retention.
+        </p>
+        <p>
+          <strong>products_sold</strong> / <strong>content_posted</strong> (videos) — counts; empty =
+          null (unknown), <code>0</code> = actual zero.
+        </p>
+        <p>
+          <strong>first_time_* + return_window_days</strong> — mature cohort retention only. Missing
+          cohort → retention n/a (do not label as poor retention).
+        </p>
+        <p>
+          Template: <code>scripts/fixtures/owner-os-metrics-sample.csv</code> · full notes:{" "}
+          <code>docs/team-memory/owner-os-import-dictionary.md</code>
+        </p>
+      </section>
     </div>
   );
 }
