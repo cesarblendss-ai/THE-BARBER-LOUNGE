@@ -33,6 +33,9 @@ function normalizePhone(phone: string): string | null {
 
 function bookingErrorMessage(reason: string): string {
   if (reason === "slot_taken") return "That time just got booked. Pick another slot.";
+  if (reason === "calendar_unavailable") {
+    return "We couldn't verify that chair is free yet. Please call us or pick another time.";
+  }
   if (reason === "storage_error") {
     return "Online booking is temporarily unavailable. Please call us to schedule.";
   }
@@ -80,13 +83,17 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.ok) {
+      const status =
+        result.reason === "storage_error" || result.reason === "calendar_unavailable"
+          ? 503
+          : 409;
       return NextResponse.json(
         {
           error: bookingErrorMessage(result.reason),
           available: false,
           alternatives: result.alternatives ?? [],
         },
-        { status: result.reason === "storage_error" ? 503 : 409 },
+        { status },
       );
     }
 
