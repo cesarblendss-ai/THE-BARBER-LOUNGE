@@ -4,21 +4,19 @@
 
 ## Finished (this run)
 
-- **Owner OS scaffold** for Monday Dec 28 — private Cesar/Alexis ops (not public site).
-- Branch: `cursor/owner-os-monday-c298`
-- Routes: `/owner`, `/owner/login`, `/owner/performance`, `/owner/import`, `/owner/pipelines`
-- Auth: separate `OWNER_CESAR_KEY` / `OWNER_ALEXIS_KEY` + signed httpOnly cookie
-- Demo JSON store + checklist templates + CSV import + content/recruit pipelines
-- Tests: `npm run test:owner-os` (formulas, null≠0, permissions, overdue, import duplicates, history)
-- Docs: `docs/team-memory/owner-os.md`
+- **Owner OS Mud Worx UI refactor** on `cursor/owner-os-monday-c298` (PR #40)
+- Checkpoint before refactor: `f7ef745`
+- Demo sign-in: Cesar/Alexis role → Open workspace (no password) when `OWNER_OS_USE_DEMO=1`
+- Real owner auth **blocked** until magic links / verified channel
+- Shell: left rail desktop · bottom tabs mobile · `#f4f1fb` / `#6d4dff`
+- PWA: `/owner-manifest.webmanifest` + `/owner-sw.js` (no `/owner` cache)
 - **No production deploy**
 
 ## Local preview
 
-- URL: `http://localhost:3001/owner/login` (dev with `OWNER_OS_USE_DEMO=1`)
-- Sample CSV: `scripts/fixtures/owner-os-metrics-sample.csv`
+`http://localhost:3001/owner/login` with `OWNER_OS_USE_DEMO=1`
 
 ## Prior
 
-- Standing rule: no double bookings (`docs/team-memory/no-double-booking.md`).
-- Barber roster synced to Booksy (PR #36) — Loublendzz, Ramiro, Soni live.
+- Standing rule: no double bookings
+- Barber roster synced (PR #36)
