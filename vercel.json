@@ -8,5 +8,10 @@
       "path": "/api/cron/sync-booksy",
       "schedule": "*/5 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "owner-os-auth-review-20261228": false
+    }
+  }
 }

@@ -5,7 +5,7 @@ import { ImportPanel } from "@/components/owner/ImportPanel";
 import { getOwnerFromCookies } from "@/lib/owner-os/auth";
 
 export default async function OwnerImportPage() {
-  const owner = getOwnerFromCookies(await cookies());
+  const owner = await getOwnerFromCookies(await cookies());
   if (!owner) redirect("/owner/login");
   return <ImportPanel />;
 }

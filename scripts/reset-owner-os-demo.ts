@@ -10,7 +10,11 @@ import path from "node:path";
 process.env.OWNER_OS_USE_DEMO = "1";
 process.env.OWNER_OS_SIGNING_SECRET =
   process.env.OWNER_OS_SIGNING_SECRET || "test-signing-secret";
-delete process.env.VERCEL_ENV;
+if (process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production" ||
+    ["1", "true"].includes(process.env.OWNER_OS_MAGIC_LINK_ENABLED ?? "")) {
+  throw new Error("Demo script refuses hosted, production, or live authentication environments.");
+}
+(process.env as Record<string, string | undefined>).NODE_ENV = "test";
 
 async function main() {
   const { seedDemoOwnerStore } = await import("../src/lib/owner-os/seed");

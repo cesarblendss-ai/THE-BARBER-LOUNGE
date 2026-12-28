@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 };
 
 export default async function OwnerLayout({ children }: { children: React.ReactNode }) {
-  const owner = getOwnerFromCookies(await cookies());
+  const owner = await getOwnerFromCookies(await cookies());
   const isDemo = isOwnerOsDemoMode();
 
   if (!owner) {

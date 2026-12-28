@@ -8,7 +8,7 @@ import { readOwnerStore, writeOwnerStore } from "@/lib/owner-os/store";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const owner = getOwnerFromRequest(request);
+  const owner = await getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
   const store = await readOwnerStore();
   const notifications = store.notifications.filter((n) => {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const owner = getOwnerFromRequest(request);
+  const owner = await getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
   const csrf = assertSameOrigin(request);
   if (csrf) return NextResponse.json({ error: csrf }, { status: 403 });

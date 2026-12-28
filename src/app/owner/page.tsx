@@ -5,7 +5,7 @@ import { OwnerHome } from "@/components/owner/OwnerHome";
 import { getOwnerFromCookies } from "@/lib/owner-os/auth";
 
 export default async function OwnerPage() {
-  const owner = getOwnerFromCookies(await cookies());
+  const owner = await getOwnerFromCookies(await cookies());
   if (!owner) redirect("/owner/login");
   return <OwnerHome />;
 }
