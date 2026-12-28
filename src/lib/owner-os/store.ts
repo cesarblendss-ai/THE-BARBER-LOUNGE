@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 
 import { isOwnerOsDemoMode } from "@/lib/owner-os/auth";
+import { ownerDb } from "@/lib/owner-os/database";
 import { OwnerOsError } from "@/lib/owner-os/errors";
 import { migrateOwnerStore } from "@/lib/owner-os/migrate";
 import {
@@ -47,7 +48,43 @@ export async function withStoreMutation<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+const revisions = new WeakMap<OwnerOsStore, number>();
+
+function usesDatabase(): boolean {
+  if (isOwnerOsDemoMode()) return false;
+  if (process.env.OWNER_OS_DATABASE_URL) return true;
+  if (process.env.VERCEL || process.env.VERCEL_ENV ||
+      process.env.NODE_ENV === "production" ||
+      ["1", "true"].includes(process.env.OWNER_OS_MAGIC_LINK_ENABLED ?? "")) {
+    throw new OwnerOsError("not_connected", "Owner OS storage is unavailable");
+  }
+  return false;
+}
+
+async function readDatabaseStore(): Promise<OwnerOsStore> {
+  const db = ownerDb();
+  const fresh = JSON.stringify(createEmptyOwnerStore());
+  await db.$executeRaw`INSERT INTO owner_os_workspace (id, payload) VALUES (1, ${fresh}::jsonb) ON CONFLICT (id) DO NOTHING`;
+  const rows = await db.$queryRaw<{ payload: OwnerOsStore; revision: number }[]>`SELECT payload, revision FROM owner_os_workspace WHERE id = 1`;
+  const row = rows[0];
+  if (!row?.payload?.version || row.payload.isDemo !== false) throw new OwnerOsError("not_connected", "Invalid live Owner OS store");
+  const store = migrateOwnerStore(row.payload);
+  revisions.set(store, row.revision);
+  return store;
+}
+
 async function writeOwnerStoreAtomic(store: OwnerOsStore): Promise<void> {
+  if (usesDatabase()) {
+    const revision = revisions.get(store);
+    if (revision === undefined || store.isDemo !== false) throw new OwnerOsError("conflict", "Reload workspace before writing");
+    store.updatedAt = new Date().toISOString();
+    const count = await ownerDb().$executeRaw`UPDATE owner_os_workspace
+      SET payload = ${JSON.stringify(store)}::jsonb, revision = revision + 1
+      WHERE id = 1 AND revision = ${revision}`;
+    if (count !== 1) throw new OwnerOsError("conflict", "Workspace changed. Reload and retry.");
+    revisions.set(store, revision + 1);
+    return;
+  }
   const filePath = storePath();
   await ensureDir(filePath);
   store.updatedAt = new Date().toISOString();
@@ -58,6 +95,7 @@ async function writeOwnerStoreAtomic(store: OwnerOsStore): Promise<void> {
 }
 
 export async function readOwnerStore(): Promise<OwnerOsStore> {
+  if (usesDatabase()) return readDatabaseStore();
   const filePath = storePath();
   try {
     const raw = await fs.readFile(filePath, "utf8");

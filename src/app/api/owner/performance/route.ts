@@ -21,7 +21,7 @@ function addDaysYmd(ymd: string, days: number): string {
 }
 
 export async function GET(request: NextRequest) {
-  const owner = getOwnerFromRequest(request);
+  const owner = await getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
 
   const store = await readOwnerStore();

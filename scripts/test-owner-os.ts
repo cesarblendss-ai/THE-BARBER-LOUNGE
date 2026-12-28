@@ -1,6 +1,6 @@
 /**
  * Owner OS tests — formulas, null≠0, demo auth, permissions, overdue, import duplicates, history.
- * Run: OWNER_OS_USE_DEMO=1 OWNER_OS_SIGNING_SECRET=test-signing npx tsx scripts/test-owner-os.ts
+ * Run: NODE_ENV=test OWNER_OS_USE_DEMO=1 OWNER_OS_SIGNING_SECRET=test-signing npx tsx scripts/test-owner-os.ts
  */
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
@@ -34,7 +34,11 @@ import { isOverdue, tasksForHome } from "../src/lib/owner-os/today";
 
 process.env.OWNER_OS_USE_DEMO = "1";
 process.env.OWNER_OS_SIGNING_SECRET = process.env.OWNER_OS_SIGNING_SECRET || "test-signing-secret";
-delete process.env.VERCEL_ENV;
+if (process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production" ||
+    ["1", "true"].includes(process.env.OWNER_OS_MAGIC_LINK_ENABLED ?? "")) {
+  throw new Error("Demo script refuses hosted, production, or live authentication environments.");
+}
+(process.env as Record<string, string | undefined>).NODE_ENV = "test";
 
 async function resetDemoStore() {
   const demoPath = path.join(process.cwd(), "data", "owner-os", "demo", "store.json");

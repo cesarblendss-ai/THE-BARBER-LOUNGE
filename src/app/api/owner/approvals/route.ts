@@ -7,14 +7,14 @@ import { assertSameOrigin } from "@/lib/owner-os/csrf";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const owner = getOwnerFromRequest(request);
+  const owner = await getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
   const proposals = await listProposalsForOwner(owner);
   return NextResponse.json({ owner, proposals });
 }
 
 export async function POST(request: NextRequest) {
-  const owner = getOwnerFromRequest(request);
+  const owner = await getOwnerFromRequest(request);
   if (!owner) return unauthorizedOwnerResponse();
   const csrf = assertSameOrigin(request);
   if (csrf) return NextResponse.json({ error: csrf }, { status: 403 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import type { OwnerId } from "@/lib/owner-os/types";
@@ -34,7 +34,6 @@ export function OwnerShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const [inboxCount, setInboxCount] = useState(0);
   const moreActive = MORE.some((item) => isActive(pathname, item.href));
@@ -66,9 +65,13 @@ export function OwnerShell({
   }, [pathname]);
 
   async function logout() {
-    await fetch("/api/owner/auth", { method: "DELETE" });
-    router.push("/owner/login");
-    router.refresh();
+    try {
+      const response = await fetch("/api/owner/auth", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      window.location.replace("/owner/login");
+    } catch {
+      window.alert("Sign-out could not be completed. Please try again.");
+    }
   }
 
   return (

@@ -10,7 +10,7 @@ export default async function BarberPerformancePage({
 }: {
   params: Promise<{ barberId: string }>;
 }) {
-  const owner = getOwnerFromCookies(await cookies());
+  const owner = await getOwnerFromCookies(await cookies());
   if (!owner) redirect("/owner/login");
   const { barberId } = await params;
   return (

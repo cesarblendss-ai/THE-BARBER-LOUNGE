@@ -4,6 +4,12 @@
  */
 import { spawnSync } from "child_process";
 
+// Preview builds must never apply the booking schema to a potentially shared database.
+if (process.env.VERCEL_ENV === "preview") {
+  console.log("[build] Preview — skipping prisma db push");
+  process.exit(0);
+}
+
 function normalizePostgresUrl(value) {
   const trimmed = value?.trim();
   if (!trimmed || trimmed === "[SENSITIVE]") return null;
